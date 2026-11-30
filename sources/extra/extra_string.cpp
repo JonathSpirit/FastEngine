@@ -328,9 +328,13 @@ std::string ToStr(float val)
 std::string ToStr(float val, unsigned int precision, bool keepExtraZeros)
 {
     std::string result = fmt::format(FMT_COMPILE("{:.{}f}"), val, precision);
-    if (!keepExtraZeros)
+    if (!keepExtraZeros && precision > 0)
     {
         auto pos = result.find_last_not_of('0');
+        if (pos == std::string::npos)
+        {
+            return result;
+        }
         pos += 1 + static_cast<unsigned>(result[pos] == '.');
         if (pos < result.length())
         {
@@ -346,9 +350,13 @@ std::string ToStr(double val)
 std::string ToStr(double val, unsigned int precision, bool keepExtraZeros)
 {
     std::string result = fmt::format(FMT_COMPILE("{:.{}f}"), val, precision);
-    if (!keepExtraZeros)
+    if (!keepExtraZeros && precision > 0)
     {
         auto pos = result.find_last_not_of('0');
+        if (pos == std::string::npos)
+        {
+            return result;
+        }
         pos += 1 + static_cast<unsigned>(result[pos] == '.');
         if (pos < result.length())
         {
@@ -364,9 +372,13 @@ std::string ToStr(long double val)
 std::string ToStr(long double val, unsigned int precision, bool keepExtraZeros)
 {
     std::string result = fmt::format(FMT_COMPILE("{:.{}f}"), val, precision);
-    if (!keepExtraZeros)
+    if (!keepExtraZeros && precision > 0)
     {
         auto pos = result.find_last_not_of('0');
+        if (pos == std::string::npos)
+        {
+            return result;
+        }
         pos += 1 + static_cast<unsigned>(result[pos] == '.');
         if (pos < result.length())
         {
