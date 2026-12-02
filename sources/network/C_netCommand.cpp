@@ -648,6 +648,25 @@ void NetConnectHandlerCommand::internalUpdate(TransmitPacketPtr& buffPacket,
             return;
         }
 
+        //If the handshake is finished on our side, this flight is the last one.
+        //We must switch to the encrypted state right now and not on the next command tick,
+        //because the client is allowed to send encrypted packets as soon as it receives this flight.
+        //Otherwise those packets are received while we are not yet in an encrypted state and are dropped.
+        if (SSL_is_init_finished(static_cast<SSL*>(info._ssl)) == 1)
+        {
+            //Push the last handshake flight before changing the status, so it is not marked for encryption
+            client.pushPacket(std::move(buffPacket));
+
+            FGE_DEBUG_PRINT("CONNECTED");
+            client.getStatus().setNetworkStatus(ClientStatus::NetworkStatus::CONNECTED);
+            client.getStatus().setTimeout(FGE_NET_STATUS_DEFAULT_CONNECTED_TIMEOUT);
+            client.resetAllCounters();
+            this->g_promise.set_value(true);
+            this->g_state = States::CONNECTED;
+            this->markAsSucceeded();
+            return;
+        }
+
         FGE_DEBUG_PRINT("waiting response");
         this->g_state = States::CRYPT_WAITING;
     }
