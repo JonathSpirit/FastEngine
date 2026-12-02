@@ -1,26 +1,6 @@
 var searchData=
 [
-  ['netcommand_0',['NetCommand',['../d6/d72/classfge_1_1net_1_1NetCommand.html',1,'fge::net']]],
-  ['netconnectcommand_1',['NetConnectCommand',['../d9/d1b/classfge_1_1net_1_1NetConnectCommand.html',1,'fge::net']]],
-  ['netconnecthandlercommand_2',['NetConnectHandlerCommand',['../db/d2f/classfge_1_1net_1_1NetConnectHandlerCommand.html',1,'fge::net']]],
-  ['netdisconnectcommand_3',['NetDisconnectCommand',['../d1/df0/classfge_1_1net_1_1NetDisconnectCommand.html',1,'fge::net']]],
-  ['netfluxudp_4',['NetFluxUdp',['../dc/db1/classfge_1_1net_1_1NetFluxUdp.html',1,'fge::net']]],
-  ['netmtucommand_5',['NetMTUCommand',['../dc/dd2/classfge_1_1net_1_1NetMTUCommand.html',1,'fge::net']]],
-  ['networktype_6',['NetworkType',['../d3/d70/classfge_1_1net_1_1NetworkType.html',1,'fge::net']]],
-  ['networktypebase_7',['NetworkTypeBase',['../d8/daf/classfge_1_1net_1_1NetworkTypeBase.html',1,'fge::net']]],
-  ['networktypeevents_8',['NetworkTypeEvents',['../de/d82/classfge_1_1net_1_1NetworkTypeEvents.html',1,'fge::net']]],
-  ['networktypehandler_9',['NetworkTypeHandler',['../df/dfd/classfge_1_1net_1_1NetworkTypeHandler.html',1,'fge::net']]],
-  ['networktypemanual_10',['NetworkTypeManual',['../dd/d98/classfge_1_1net_1_1NetworkTypeManual.html',1,'fge::net']]],
-  ['networktypeproperty_11',['NetworkTypeProperty',['../df/dcd/classfge_1_1net_1_1NetworkTypeProperty.html',1,'fge::net']]],
-  ['networktypepropertylist_12',['NetworkTypePropertyList',['../d9/d69/classfge_1_1net_1_1NetworkTypePropertyList.html',1,'fge::net']]],
-  ['networktypescene_13',['NetworkTypeScene',['../df/dd6/classfge_1_1net_1_1NetworkTypeScene.html',1,'fge::net']]],
-  ['networktypesmoothfloat_14',['NetworkTypeSmoothFloat',['../d4/dc0/classfge_1_1net_1_1NetworkTypeSmoothFloat.html',1,'fge::net']]],
-  ['networktypesmoothvec2float_15',['NetworkTypeSmoothVec2Float',['../d2/de2/classfge_1_1net_1_1NetworkTypeSmoothVec2Float.html',1,'fge::net']]],
-  ['networktypetag_16',['NetworkTypeTag',['../d3/d4b/classfge_1_1net_1_1NetworkTypeTag.html',1,'fge::net']]],
-  ['networktypetasks_17',['NetworkTypeTasks',['../d1/dd2/classfge_1_1NetworkTypeTasks.html',1,'fge']]],
-  ['networktypevector_18',['NetworkTypeVector',['../d2/dae/classfge_1_1net_1_1NetworkTypeVector.html',1,'fge::net']]],
-  ['newobjectparameters_19',['NewObjectParameters',['../da/d3c/structfge_1_1Scene_1_1NewObjectParameters.html',1,'fge::Scene']]],
-  ['no_20',['No',['../dc/dea/structfge_1_1comparisonCheck_1_1No.html',1,'fge::comparisonCheck']]],
-  ['node_21',['Node',['../db/ddd/structfge_1_1AStar_1_1Node.html',1,'fge::AStar']]],
-  ['nothandledobjectdeleter_22',['NotHandledObjectDeleter',['../d3/d18/structfge_1_1ChildObjectsAccessor_1_1DataContext_1_1NotHandledObjectDeleter.html',1,'fge::ChildObjectsAccessor::DataContext']]]
+  ['matrix_0',['Matrix',['../d9/d29/classfge_1_1Matrix.html',1,'fge::Matrix&lt; T &gt;'],['../dc/de3/structSpvReflectNumericTraits_1_1Matrix.html',1,'SpvReflectNumericTraits::Matrix']]],
+  ['matrix_3c_20fge_3a_3atilelayer_3a_3atile_20_3e_1',['Matrix&lt; fge::TileLayer::Tile &gt;',['../d9/d29/classfge_1_1Matrix.html',1,'fge']]],
+  ['mixerchunkdeleter_2',['MixerChunkDeleter',['../d1/d07/structfge_1_1audio_1_1MixerChunkDeleter.html',1,'fge::audio']]]
 ];

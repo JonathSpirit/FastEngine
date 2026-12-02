@@ -1,12 +1,17 @@
 var searchData=
 [
-  ['waitidle_0',['waitIdle',['../d4/d8a/classfge_1_1vulkan_1_1Context.html#a4839c3c2698193424d930eb0b9ef7138',1,'fge::vulkan::Context']]],
-  ['waitingupdate_1',['waitingUpdate',['../d8/daf/classfge_1_1net_1_1NetworkTypeBase.html#a26f1ffaefdc82f016018d61b8d48a48b',1,'fge::net::NetworkTypeBase']]],
-  ['watchevent_2',['watchEvent',['../dc/dd6/classfge_1_1Scene.html#ae238766ad9a6fddfcec948bfe3d1e2e1',1,'fge::Scene::watchEvent()'],['../d6/dea/classfge_1_1net_1_1ClientList.html#a70475bf80bead69e0de7265fe73deebb',1,'fge::net::ClientList::watchEvent()']]],
-  ['ways_20to_20render_20sprites_3',['Example 6 : multiple ways to render sprites',['../index.html#autotoc_md18',1,'']]],
-  ['white_4',['White',['../df/d85/classfge_1_1Color.html#ab80b0f8ec014524268eae29c726fcde1',1,'fge::Color']]],
-  ['window_5',['Example 3 : GUI and window',['../index.html#autotoc_md15',1,'']]],
-  ['windows_6',['Windows',['../index.html#autotoc_md8',1,'']]],
-  ['with_20a_20life_20simulator_7',['Example 4 : multiplayer example with a &quot;life&quot; simulator',['../index.html#autotoc_md16',1,'']]],
-  ['writepacketdatatofile_8',['WritePacketDataToFile',['../db/d3a/group__network.html#ga0d16c12ae51779543df990b9089aa193',1,'fge::net']]]
+  ['valid_0',['valid',['../d4/df6/classfge_1_1TileSet.html#aa9b1fa6d5dca6b97fea14a3c62c28376',1,'fge::TileSet::valid()'],['../df/d14/classfge_1_1manager_1_1BaseDataAccessor.html#a2e08d42398bc9686ef15c92f1d4329fa',1,'fge::manager::BaseDataAccessor::valid()']]],
+  ['value128_1',['value128',['../d2/d28/structfast__float_1_1value128.html',1,'fast_float']]],
+  ['vector_2',['Vector',['../d6/dba/structSpvReflectNumericTraits_1_1Vector.html',1,'SpvReflectNumericTraits']]],
+  ['vector2hash_3',['Vector2Hash',['../d4/d8b/structfge_1_1Vector2Hash.html',1,'fge']]],
+  ['vector2hash_3c_20float_20_3e_4',['Vector2Hash&lt; float &gt;',['../d4/d8b/structfge_1_1Vector2Hash.html',1,'fge']]],
+  ['vector2hash_3c_20int32_5ft_20_3e_5',['Vector2Hash&lt; int32_t &gt;',['../d4/d8b/structfge_1_1Vector2Hash.html',1,'fge']]],
+  ['vector2hash_3c_20std_3a_3asize_5ft_20_3e_6',['Vector2Hash&lt; std::size_t &gt;',['../d4/d8b/structfge_1_1Vector2Hash.html',1,'fge']]],
+  ['vector2hash_3c_20uint32_5ft_20_3e_7',['Vector2Hash&lt; uint32_t &gt;',['../d4/d8b/structfge_1_1Vector2Hash.html',1,'fge']]],
+  ['verifypriority_8',['verifyPriority',['../d8/dca/classfge_1_1GuiElement.html#ab9f41a5aec961e94dc3e00480877eb2a',1,'fge::GuiElement']]],
+  ['vertex_9',['Vertex',['../d6/d26/structfge_1_1vulkan_1_1Vertex.html',1,'fge::vulkan']]],
+  ['vertexbuffer_10',['VertexBuffer',['../da/d75/classfge_1_1vulkan_1_1VertexBuffer.html',1,'fge::vulkan']]],
+  ['view_11',['View',['../d8/dc8/classfge_1_1View.html',1,'fge']]],
+  ['viewport_12',['Viewport',['../d8/db7/classfge_1_1vulkan_1_1Viewport.html',1,'fge::vulkan']]],
+  ['vulkan_20abstraction_13',['Vulkan abstraction',['../db/de0/group__vulkan.html',1,'']]]
 ];

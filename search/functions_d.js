@@ -8,13 +8,14 @@ var searchData=
   ['pause_5',['pause',['../df/dd3/classfge_1_1Timer.html#a13cac9f520a5ce5357759c8f723640bc',1,'fge::Timer']]],
   ['peek_6',['peek',['../d7/d76/classfge_1_1net_1_1rules_1_1ChainedArguments.html#a22c5c2f591dee2d52a5b4b126de2d564',1,'fge::net::rules::ChainedArguments']]],
   ['pickphysicaldevice_7',['pickPhysicalDevice',['../df/d80/classfge_1_1vulkan_1_1Instance.html#a1c243d9b7fd2ef02cee499cb57ed54c5',1,'fge::vulkan::Instance']]],
-  ['poppacket_8',['popPacket',['../de/dae/classfge_1_1net_1_1Client.html#ae5dc7e70c0f3dd96df62b45ac02efb6e',1,'fge::net::Client']]],
-  ['poptype_9',['popType',['../d0/dbb/classfge_1_1Event.html#a67bddacc6144449b0019cf0a2a997a6e',1,'fge::Event']]],
-  ['process_10',['process',['../d0/dbb/classfge_1_1Event.html#af47b076cfb118327fc4c2dc109152a56',1,'fge::Event::process(SDL_Event const &amp;evt)'],['../d0/dbb/classfge_1_1Event.html#aea367c8408d2a96e74256662ea7c13f3',1,'fge::Event::process(unsigned int maxEventCount=20)']]],
-  ['push_11',['push',['../dc/db6/classfge_1_1manager_1_1BaseManager.html#aa8ea17db93a39c16ceb458ed126eba2a',1,'fge::manager::BaseManager::push()'],['../d6/d0b/classfge_1_1vulkan_1_1GarbageCollector.html#a84d67afb3e5aae70395af28fba9aaae4',1,'fge::vulkan::GarbageCollector::push()']]],
-  ['pushclientevent_12',['pushClientEvent',['../d6/dea/classfge_1_1net_1_1ClientList.html#a0d29ce3a82fc2057db2d9a62c3a9b9d2',1,'fge::net::ClientList']]],
-  ['pushconstants_13',['pushConstants',['../d3/d2e/classfge_1_1vulkan_1_1CommandBuffer.html#a4f11a0d6091e93b0708c22b51c06fa1b',1,'fge::vulkan::CommandBuffer']]],
-  ['pushevent_14',['pushEvent',['../dc/dd6/classfge_1_1Scene.html#ac37b60110653eb4c1d878fa815dd98bc',1,'fge::Scene::pushEvent(fge::SceneNetEvent const &amp;netEvent)'],['../dc/dd6/classfge_1_1Scene.html#a31a8f36085235ebfb900a4d66abb11ce',1,'fge::Scene::pushEvent(fge::SceneNetEvent const &amp;netEvent, fge::net::Identity const &amp;id)']]],
-  ['pushgraphicscommandbuffer_15',['pushGraphicsCommandBuffer',['../d4/d8a/classfge_1_1vulkan_1_1Context.html#a59403de6ca040b775692b411b433f218',1,'fge::vulkan::Context']]],
-  ['pushpacket_16',['pushPacket',['../de/dae/classfge_1_1net_1_1Client.html#a3a4b73f6474610b89d8be54715fc6a79',1,'fge::net::Client']]]
+  ['playaudio_8',['playAudio',['../d8/d67/classfge_1_1Audio.html#ae3fae44a81d151a6fd75abaa82d4b58a',1,'fge::Audio::playAudio() const'],['../d8/d67/classfge_1_1Audio.html#a9cb05d32809f3527bec131788828106c',1,'fge::Audio::playAudio(std::size_t trackID, int loop, float gain, bool create) const']]],
+  ['poppacket_9',['popPacket',['../de/dae/classfge_1_1net_1_1Client.html#ae5dc7e70c0f3dd96df62b45ac02efb6e',1,'fge::net::Client']]],
+  ['poptype_10',['popType',['../d0/dbb/classfge_1_1Event.html#a67bddacc6144449b0019cf0a2a997a6e',1,'fge::Event']]],
+  ['process_11',['process',['../d0/dbb/classfge_1_1Event.html#af47b076cfb118327fc4c2dc109152a56',1,'fge::Event::process(SDL_Event const &amp;evt)'],['../d0/dbb/classfge_1_1Event.html#aea367c8408d2a96e74256662ea7c13f3',1,'fge::Event::process(unsigned int maxEventCount=20)']]],
+  ['push_12',['push',['../dc/db6/classfge_1_1manager_1_1BaseManager.html#aa8ea17db93a39c16ceb458ed126eba2a',1,'fge::manager::BaseManager::push()'],['../d6/d0b/classfge_1_1vulkan_1_1GarbageCollector.html#a84d67afb3e5aae70395af28fba9aaae4',1,'fge::vulkan::GarbageCollector::push()']]],
+  ['pushclientevent_13',['pushClientEvent',['../d6/dea/classfge_1_1net_1_1ClientList.html#a0d29ce3a82fc2057db2d9a62c3a9b9d2',1,'fge::net::ClientList']]],
+  ['pushconstants_14',['pushConstants',['../d3/d2e/classfge_1_1vulkan_1_1CommandBuffer.html#a4f11a0d6091e93b0708c22b51c06fa1b',1,'fge::vulkan::CommandBuffer']]],
+  ['pushevent_15',['pushEvent',['../dc/dd6/classfge_1_1Scene.html#ac37b60110653eb4c1d878fa815dd98bc',1,'fge::Scene::pushEvent(fge::SceneNetEvent const &amp;netEvent)'],['../dc/dd6/classfge_1_1Scene.html#a31a8f36085235ebfb900a4d66abb11ce',1,'fge::Scene::pushEvent(fge::SceneNetEvent const &amp;netEvent, fge::net::Identity const &amp;id)']]],
+  ['pushgraphicscommandbuffer_16',['pushGraphicsCommandBuffer',['../d4/d8a/classfge_1_1vulkan_1_1Context.html#a59403de6ca040b775692b411b433f218',1,'fge::vulkan::Context']]],
+  ['pushpacket_17',['pushPacket',['../de/dae/classfge_1_1net_1_1Client.html#a3a4b73f6474610b89d8be54715fc6a79',1,'fge::net::Client']]]
 ];
