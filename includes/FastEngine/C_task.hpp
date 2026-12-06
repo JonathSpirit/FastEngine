@@ -18,6 +18,7 @@
 #define _FGE_C_TASK_HPP_INCLUDED
 
 #include "FastEngine/fge_extern.hpp"
+#include "FastEngine/C_deltaTime.hpp"
 #include "FastEngine/C_event.hpp"
 #include "FastEngine/manager/task_manager.hpp"
 #include "FastEngine/network/C_networkType.hpp"
@@ -36,8 +37,6 @@
 
 namespace fge
 {
-
-using DeltaTime = std::chrono::microseconds;
 
 class Object;
 

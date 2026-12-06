@@ -195,7 +195,7 @@ FGE_OBJ_UPDATE_BODY(ObjTextInputBox) {}
 #else
 FGE_OBJ_UPDATE_BODY(ObjTextInputBox)
 {
-    this->g_cursorBlinkTime += std::chrono::duration_cast<std::chrono::milliseconds>(deltaTime);
+    this->g_cursorBlinkTime += deltaTime;
     if (this->g_cursorBlinkTime >= std::chrono::milliseconds{500})
     {
         this->g_cursorBlinkTime = std::chrono::milliseconds{0};

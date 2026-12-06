@@ -84,7 +84,7 @@ void ObjAnimation::setTickDuration(std::chrono::milliseconds const& tms)
 {
     this->g_tickDuration = tms;
 }
-std::chrono::microseconds const& ObjAnimation::getTickDuration() const
+fge::Duration const& ObjAnimation::getTickDuration() const
 {
     return this->g_tickDuration;
 }
@@ -115,7 +115,7 @@ FGE_OBJ_UPDATE_BODY(ObjAnimation)
         if (frame != nullptr)
         {
             this->g_nextFrameTime += deltaTime;
-            if (this->g_nextFrameTime >= std::chrono::microseconds{this->g_tickDuration * frame->_ticks})
+            if (this->g_nextFrameTime >= this->g_tickDuration * frame->_ticks)
             {
                 this->g_animation.nextFrame();
                 this->setTextureRect(this->g_animation.retrieveTextureRect());
@@ -148,7 +148,7 @@ void ObjAnimation::save(nlohmann::json& jsonObject)
 
     jsonObject["color"] = fge::Color(this->g_vertices[0]._color).toInteger();
     jsonObject["animation"] = this->g_animation;
-    jsonObject["tickDuration"] = static_cast<uint16_t>(this->g_tickDuration.count());
+    jsonObject["tickDuration"] = std::chrono::duration_cast<std::chrono::milliseconds>(this->g_tickDuration).count();
 }
 void ObjAnimation::load(nlohmann::json& jsonObject, std::filesystem::path const& filePath)
 {
@@ -160,8 +160,8 @@ void ObjAnimation::load(nlohmann::json& jsonObject, std::filesystem::path const&
     this->g_animation.setFrame(jsonObject.value<std::size_t>("animationFrame", 0));
     this->g_animation.setLoop(jsonObject.value<bool>("animationLoop", false));
     this->g_animation.setReverse(jsonObject.value<bool>("animationReverse", false));
-    this->g_tickDuration =
-            std::chrono::milliseconds(jsonObject.value<uint16_t>("tickDuration", FGE_OBJANIM_DEFAULT_TICKDURATION_MS));
+    this->g_tickDuration = std::chrono::milliseconds(
+            jsonObject.value<std::chrono::milliseconds::rep>("tickDuration", FGE_OBJANIM_DEFAULT_TICKDURATION_MS));
 
     this->setTextureRect(this->g_animation.retrieveTextureRect());
 }
@@ -171,7 +171,7 @@ void ObjAnimation::pack(fge::net::Packet& pck)
 
     pck << this->g_vertices[0]._color;
     pck << this->g_animation;
-    pck << static_cast<uint16_t>(this->g_tickDuration.count());
+    pck << static_cast<uint16_t>(std::chrono::duration_cast<std::chrono::milliseconds>(this->g_tickDuration).count());
 }
 void ObjAnimation::unpack(fge::net::Packet const& pck)
 {

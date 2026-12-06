@@ -31,7 +31,7 @@ bool Moveable::updateMoveable(fge::Transformable& transformable, fge::DeltaTime 
     {
         return true;
     }
-    float deltaTimeFloat = fge::DurationToSecondFloat(deltaTime);
+    float const deltaTimeFloat = deltaTime.seconds();
     transformable.setPosition(fge::ReachVector(transformable.getPosition(), this->_g_targetPos, 60.0f, deltaTimeFloat));
     if (transformable.getPosition() == this->_g_targetPos)
     {

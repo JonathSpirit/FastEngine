@@ -78,7 +78,7 @@ public:
 
         //Update scene
         auto deltaTick = tick.restart();
-        this->update(renderTexture, event, std::chrono::duration_cast<std::chrono::milliseconds>(deltaTick));
+        this->update(renderTexture, event, deltaTick);
 
         //Update text characters
         auto& characters = movingText->getCharacters();

@@ -139,7 +139,7 @@ public:
 
             //Update scene
             auto deltaTick = tick.restart();
-            this->update(renderWindow, event, std::chrono::duration_cast<std::chrono::milliseconds>(deltaTick));
+            this->update(renderWindow, event, deltaTick);
 
             //Drawing
             auto imageIndex = renderWindow.prepareNextFrame(nullptr, FGE_RENDER_TIMEOUT_BLOCKING);

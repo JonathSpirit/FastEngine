@@ -310,7 +310,7 @@ public:
 
             //Update scene
             auto deltaTick = tick.restart();
-            this->update(renderWindow, event, std::chrono::duration_cast<std::chrono::milliseconds>(deltaTick));
+            this->update(renderWindow, event, deltaTick);
 
             auto* follow = this->_properties["follow"].getPtr<std::string>();
             if (follow != nullptr && *follow == "light")

@@ -238,7 +238,7 @@ public:
 
             //Update scene
             auto deltaTick = tick.restart();
-            this->update(renderWindow, event, std::chrono::duration_cast<std::chrono::milliseconds>(deltaTick));
+            this->update(renderWindow, event, deltaTick);
 
             fpsMean += fge::DurationToSecondFloat(deltaTick);
             if (++fpsMeanCount >= 100)

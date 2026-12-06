@@ -95,7 +95,7 @@ private:
 
     void onGuiVerify(fge::Event const& evt, SDL_EventType evtType, fge::GuiElementContext& context) override;
 
-    std::chrono::milliseconds g_cursorBlinkTime{0};
+    fge::Duration g_cursorBlinkTime{0};
     uint16_t g_cursor{0};
     uint16_t g_maxLength{10};
     bool g_hide{false};

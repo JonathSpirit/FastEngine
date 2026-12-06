@@ -421,8 +421,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[])
         } while (processResult != fge::net::FluxProcessResults::NONE_AVAILABLE);
 
         //Update scene
-        mainScene->update(renderWindow, event,
-                          std::chrono::duration_cast<std::chrono::milliseconds>(deltaTime.restart()));
+        mainScene->update(renderWindow, event, deltaTime.restart());
 
         //Drawing
         auto imageIndex = renderWindow.prepareNextFrame(nullptr, FGE_RENDER_TIMEOUT_BLOCKING);

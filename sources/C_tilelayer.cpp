@@ -218,20 +218,20 @@ void TileLayer::clear()
     BaseLayer::clear();
     this->g_tiles.clear();
     this->g_animatedTiles.clear();
-    this->g_animationTime = std::chrono::microseconds{0};
+    this->g_animationTime = fge::Duration{0};
 }
 
-void TileLayer::update(std::chrono::microseconds const& deltaTime)
+void TileLayer::update(fge::DeltaTime const& deltaTime)
 {
     this->g_animationTime += deltaTime;
     this->applyAnimations();
 }
-void TileLayer::setAnimationTime(std::chrono::microseconds const& time)
+void TileLayer::setAnimationTime(fge::Duration const& time)
 {
     this->g_animationTime = time;
     this->applyAnimations();
 }
-std::chrono::microseconds const& TileLayer::getAnimationTime() const
+fge::Duration const& TileLayer::getAnimationTime() const
 {
     return this->g_animationTime;
 }

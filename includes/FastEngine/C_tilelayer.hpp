@@ -18,6 +18,7 @@
 #define _FGE_C_TILELAYER_HPP_INCLUDED
 
 #include "FastEngine/fge_extern.hpp"
+#include "FastEngine/C_deltaTime.hpp"
 #include "FastEngine/C_matrix.hpp"
 #include "FastEngine/C_tileset.hpp"
 #include "FastEngine/graphic/C_color.hpp"
@@ -217,7 +218,7 @@ public:
      *
      * \param deltaTime The elapsed time since the last update
      */
-    void update(std::chrono::microseconds const& deltaTime);
+    void update(fge::DeltaTime const& deltaTime);
     /**
      * \brief Set the animation time of the layer
      *
@@ -225,13 +226,13 @@ public:
      *
      * \param time The new animation time
      */
-    void setAnimationTime(std::chrono::microseconds const& time);
+    void setAnimationTime(fge::Duration const& time);
     /**
      * \brief Get the animation time of the layer
      *
      * \return The animation time
      */
-    [[nodiscard]] std::chrono::microseconds const& getAnimationTime() const;
+    [[nodiscard]] fge::Duration const& getAnimationTime() const;
     /**
      * \brief Get the grid position of every animated tiles of the layer
      *
@@ -290,7 +291,7 @@ private:
 
     fge::Matrix<Tile> g_tiles;
     std::vector<fge::Vector2size> g_animatedTiles;
-    std::chrono::microseconds g_animationTime{0};
+    fge::Duration g_animationTime{0};
 };
 
 /**

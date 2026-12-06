@@ -18,6 +18,7 @@
 #define _FGE_C_CHILDOBJECTSACCESSOR_HPP_INCLUDED
 
 #include "FastEngine/fge_extern.hpp"
+#include "FastEngine/C_deltaTime.hpp"
 #include "FastEngine/graphic/C_renderStates.hpp"
 #include "FastEngine/graphic/C_renderTarget.hpp"
 #include <chrono>
@@ -27,8 +28,6 @@
 
 namespace fge
 {
-
-using DeltaTime = std::chrono::microseconds;
 
 class Event;
 class Scene;

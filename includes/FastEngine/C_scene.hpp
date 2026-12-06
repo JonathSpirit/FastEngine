@@ -21,6 +21,7 @@
 
 #include "FastEngine/C_callback.hpp"
 #include "FastEngine/C_commandHandler.hpp"
+#include "FastEngine/C_deltaTime.hpp"
 #include "FastEngine/C_propertyList.hpp"
 #include "FastEngine/graphic/C_renderTarget.hpp"
 #include "FastEngine/network/C_identity.hpp"
@@ -632,7 +633,7 @@ public:
      *
      * \param target A RenderTarget
      * \param event The FastEngine Event class
-     * \param deltaTime The time in microseconds between two updates
+     * \param deltaTime The elapsed time since the last update
      * \param flags Some flags to control the update like the update count
      */
 #ifdef FGE_DEF_SERVER

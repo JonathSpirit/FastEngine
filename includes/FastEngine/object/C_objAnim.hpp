@@ -48,7 +48,7 @@ public:
     void refresh();
 
     void setTickDuration(std::chrono::milliseconds const& tms);
-    std::chrono::microseconds const& getTickDuration() const;
+    fge::Duration const& getTickDuration() const;
 
     fge::Animation const& getAnimation() const;
     fge::Animation& getAnimation();
@@ -78,8 +78,8 @@ private:
     fge::Animation g_animation;
     fge::RectInt g_textureRect;
 
-    std::chrono::microseconds g_tickDuration;
-    std::chrono::microseconds g_nextFrameTime;
+    fge::Duration g_tickDuration;
+    fge::Duration g_nextFrameTime;
 
     bool g_paused;
 };

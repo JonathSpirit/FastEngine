@@ -19,6 +19,7 @@
 
 #include "FastEngine/fge_extern.hpp"
 #include "C_rect.hpp"
+#include "FastEngine/C_deltaTime.hpp"
 #include "FastEngine/C_propertyList.hpp"
 #include "FastEngine/accessor/C_texture.hpp"
 #include "json.hpp"
@@ -91,14 +92,14 @@ struct TileData
      * \param elapsedTime The elapsed time since the start of the animation
      * \return The local id of the tile to display
      */
-    [[nodiscard]] inline LocalTileId getAnimationTileId(std::chrono::microseconds elapsedTime) const
+    [[nodiscard]] inline LocalTileId getAnimationTileId(fge::Duration elapsedTime) const
     {
         if (this->_animation.empty())
         {
             return this->_id;
         }
 
-        std::chrono::microseconds const total = this->getAnimationDuration();
+        fge::Duration const total = this->getAnimationDuration();
         if (total.count() <= 0)
         {
             return this->_animation.front()._tileId;

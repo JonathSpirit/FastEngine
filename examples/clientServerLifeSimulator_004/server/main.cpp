@@ -324,7 +324,7 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[])
         } while (processResult != fge::net::FluxProcessResults::NONE_AVAILABLE);
 
         //Scene update
-        mainScene.update(event, std::chrono::duration_cast<std::chrono::milliseconds>(deltaTime.restart()));
+        mainScene.update(event, deltaTime.restart());
 
         //Sending scene update to clients
         {

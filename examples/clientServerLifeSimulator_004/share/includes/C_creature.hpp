@@ -116,9 +116,9 @@ public:
     fge::Animation _anim;
 #endif // FGE_DEF_SERVER
 
-    fge::DeltaTime _timeAnimation{0};
-    fge::DeltaTime _timeRandomMove{0};
-    fge::DeltaTime _timePregnant{0};
+    fge::Duration _timeAnimation{0};
+    fge::Duration _timeRandomMove{0};
+    fge::Duration _timePregnant{0};
     std::queue<Action> _actionQueue;
 
     CreatureData _data;

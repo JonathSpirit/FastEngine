@@ -78,7 +78,7 @@ FGE_OBJ_UPDATE_BODY(ObjChart<T>)
     }
 
     //Exponential approach, independent of the frame rate
-    T const deltaSeconds = std::chrono::duration<T>(deltaTime).count();
+    T const deltaSeconds = fge::ToSeconds<T>(deltaTime.get());
     T const factor = T{1} - std::exp(-static_cast<T>(this->g_animationSpeed) * deltaSeconds);
 
     auto const approach = [factor](T& current, T targetValue, T epsilon) {

@@ -19,6 +19,7 @@
 
 #include "FastEngine/fge_extern.hpp"
 #include "C_childObjectsAccessor.hpp"
+#include "FastEngine/C_deltaTime.hpp"
 #include "FastEngine/C_event.hpp"
 #include "FastEngine/C_propertyList.hpp"
 #include "FastEngine/C_quad.hpp"
@@ -77,8 +78,6 @@
 
 namespace fge
 {
-
-using DeltaTime = std::chrono::microseconds;
 
 class GuiElementHandler;
 class GuiElement;
