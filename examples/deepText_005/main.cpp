@@ -143,7 +143,7 @@ public:
                              amp * std::sin(2.0f * static_cast<float>(FGE_MATH_PI) * math_f * (math_t + math_tShift))});
                 math_tShift += (1.0f / math_f) / static_cast<float>(characters.size());
             }
-            math_t += fge::DurationToSecondFloat(deltaTick);
+            math_t += fge::ToSeconds(deltaTick);
             math_t = fmodf(math_t, 1.0f / math_f);
 
             //std::cout << 1.0f / fge::DurationToSecondFloat(deltaTick) << std::endl;

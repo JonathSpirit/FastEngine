@@ -240,7 +240,7 @@ public:
             auto deltaTick = tick.restart();
             this->update(renderWindow, event, deltaTick);
 
-            fpsMean += fge::DurationToSecondFloat(deltaTick);
+            fpsMean += fge::ToSeconds(deltaTick);
             if (++fpsMeanCount >= 100)
             {
                 std::cout << static_cast<float>(fpsMeanCount) / fpsMean << '\n';

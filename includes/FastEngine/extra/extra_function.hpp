@@ -233,10 +233,6 @@ enum class ClipClampModes
 [[nodiscard]] FGE_API fge::RectFloat GetScreenRect(fge::RenderTarget const& target);
 [[nodiscard]] FGE_API fge::RectFloat GetScreenRect(fge::RenderTarget const& target, fge::View const& view);
 
-///Time
-template<class T>
-[[nodiscard]] inline float DurationToSecondFloat(T duration);
-
 ///Json
 FGE_API bool LoadJsonFromFile(std::filesystem::path const& path, nlohmann::json& j);
 FGE_API bool LoadOrderedJsonFromFile(std::filesystem::path const& path, nlohmann::ordered_json& j);

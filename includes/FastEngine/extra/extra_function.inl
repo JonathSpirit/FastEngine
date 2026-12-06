@@ -270,11 +270,4 @@ inline constexpr fge::Vector2f MapSquareToCircleCoords(fge::Vector2f const& squa
                          squareCoords.y * std::sqrt(1.0f - 0.5f * squareCoords.x * squareCoords.x)};
 }
 
-///Time
-template<class T>
-float DurationToSecondFloat(T duration)
-{
-    return std::chrono::duration<float, std::ratio<1, 1>>(duration).count();
-}
-
 } // namespace fge
