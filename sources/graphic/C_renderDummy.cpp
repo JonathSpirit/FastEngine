@@ -21,8 +21,7 @@ namespace fge
 {
 
 RenderDummy::RenderDummy(fge::vulkan::Context const& context) :
-        RenderTarget(context),
-        g_commandBuffer(context)
+        RenderTarget(context)
 {
     this->init();
     this->initialize();
@@ -33,10 +32,7 @@ RenderDummy::~RenderDummy()
     this->destroy();
 }
 
-void RenderDummy::destroy()
-{
-    this->g_commandBuffer.destroy();
-}
+void RenderDummy::destroy() {}
 
 uint32_t RenderDummy::prepareNextFrame([[maybe_unused]] VkCommandBufferInheritanceInfo const* inheritanceInfo,
                                        [[maybe_unused]] uint64_t timeout_ns)
@@ -59,9 +55,9 @@ VkExtent2D RenderDummy::getExtent2D() const
 {
     return {0, 0};
 }
-fge::vulkan::CommandBuffer& RenderDummy::getCommandBuffer() const
+fge::vulkan::CommandBuffer* RenderDummy::getCommandBuffer() const
 {
-    return this->g_commandBuffer;
+    return nullptr;
 }
 VkRenderPass RenderDummy::getRenderPass() const
 {

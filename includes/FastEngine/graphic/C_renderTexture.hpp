@@ -60,7 +60,7 @@ public:
     Vector2u getSize() const override;
 
     [[nodiscard]] VkExtent2D getExtent2D() const override;
-    [[nodiscard]] fge::vulkan::CommandBuffer& getCommandBuffer() const override;
+    [[nodiscard]] fge::vulkan::CommandBuffer* getCommandBuffer() const override;
     [[nodiscard]] VkRenderPass getRenderPass() const override;
 
     [[nodiscard]] fge::vulkan::TextureImage const& getTextureImage() const;

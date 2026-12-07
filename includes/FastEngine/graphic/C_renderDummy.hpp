@@ -47,13 +47,11 @@ public:
     [[nodiscard]] Vector2u getSize() const override;
 
     [[nodiscard]] VkExtent2D getExtent2D() const override;
-    [[nodiscard]] fge::vulkan::CommandBuffer& getCommandBuffer() const override;
+    [[nodiscard]] fge::vulkan::CommandBuffer* getCommandBuffer() const override;
     [[nodiscard]] VkRenderPass getRenderPass() const override;
 
 private:
     void init();
-
-    mutable fge::vulkan::CommandBuffer g_commandBuffer;
 };
 
 } // namespace fge

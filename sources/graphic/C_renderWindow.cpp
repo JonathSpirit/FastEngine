@@ -262,9 +262,9 @@ VkExtent2D RenderWindow::getExtent2D() const
 {
     return this->g_swapChain.getSwapChainExtent();
 }
-fge::vulkan::CommandBuffer& RenderWindow::getCommandBuffer() const
+fge::vulkan::CommandBuffer* RenderWindow::getCommandBuffer() const
 {
-    return this->g_commandBuffers[this->g_currentFrame];
+    return &this->g_commandBuffers[this->g_currentFrame];
 }
 VkRenderPass RenderWindow::getRenderPass() const
 {

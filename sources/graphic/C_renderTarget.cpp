@@ -301,14 +301,18 @@ void RenderTarget::draw(fge::RenderStates& states, fge::vulkan::GraphicPipeline*
         return; ///TODO: error handling
     }
 
-    auto& commandBuffer = this->getCommandBuffer();
+    auto* commandBuffer = this->getCommandBuffer();
+    if (commandBuffer == nullptr)
+    {
+        return; //TODO: error handling
+    }
 
     //Push constants
     for (uint32_t i = 0; i < states._resPushConstants.getCount(); ++i)
     {
         auto const* pushConstant = states._resPushConstants.getPushConstants(i);
-        commandBuffer.pushConstants(graphicPipeline->getPipelineLayout(), pushConstant->g_stages,
-                                    pushConstant->g_offset, pushConstant->g_size, pushConstant->g_data);
+        commandBuffer->pushConstants(graphicPipeline->getPipelineLayout(), pushConstant->g_stages,
+                                     pushConstant->g_offset, pushConstant->g_size, pushConstant->g_data);
     }
 
     //Apply view transform
@@ -328,8 +332,8 @@ void RenderTarget::draw(fge::RenderStates& states, fge::vulkan::GraphicPipeline*
         for (uint32_t i = 0; i < states._resDescriptors.getCount(); ++i)
         {
             auto descriptor = states._resDescriptors.getDescriptorSet(i)->get();
-            commandBuffer.bindDescriptorSets(graphicPipeline->getPipelineLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                             &descriptor, 1, states._resDescriptors.getSet(i));
+            commandBuffer->bindDescriptorSets(graphicPipeline->getPipelineLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                              &descriptor, 1, states._resDescriptors.getSet(i));
         }
     }
 
@@ -357,9 +361,9 @@ void RenderTarget::draw(fge::RenderStates& states, fge::vulkan::GraphicPipeline*
                         break;
                     }
                     auto descriptorSetTexture = textureImage->getDescriptorSet().get();
-                    commandBuffer.bindDescriptorSets(graphicPipeline->getPipelineLayout(),
-                                                     VK_PIPELINE_BIND_POINT_GRAPHICS, &descriptorSetTexture, 1,
-                                                     FGE_RENDER_DEFAULT_DESCRIPTOR_SET_TEXTURE + i);
+                    commandBuffer->bindDescriptorSets(graphicPipeline->getPipelineLayout(),
+                                                      VK_PIPELINE_BIND_POINT_GRAPHICS, &descriptorSetTexture, 1,
+                                                      FGE_RENDER_DEFAULT_DESCRIPTOR_SET_TEXTURE + i);
                 }
             }
             else
@@ -377,22 +381,22 @@ void RenderTarget::draw(fge::RenderStates& states, fge::vulkan::GraphicPipeline*
                 }
 
                 auto descriptorSetTexture = textureImage->getDescriptorSet().get();
-                commandBuffer.bindDescriptorSets(graphicPipeline->getPipelineLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                                 &descriptorSetTexture, 1, FGE_RENDER_DEFAULT_DESCRIPTOR_SET_TEXTURE);
+                commandBuffer->bindDescriptorSets(graphicPipeline->getPipelineLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                                  &descriptorSetTexture, 1, FGE_RENDER_DEFAULT_DESCRIPTOR_SET_TEXTURE);
             }
         }
     }
 #endif //FGE_DEF_SERVER
 
-    graphicPipeline->recordCommandBuffer(commandBuffer, viewport, {{0, 0}, this->getExtent2D()}, states._vertexBuffer,
+    graphicPipeline->recordCommandBuffer(*commandBuffer, viewport, {{0, 0}, this->getExtent2D()}, states._vertexBuffer,
                                          states._indexBuffer);
 
     //Binding global transforms
     if (globalTransformsIndex)
     {
         auto descriptorSetTransform = this->getContext().getGlobalTransform()._descriptorSet.get();
-        commandBuffer.bindDescriptorSets(graphicPipeline->getPipelineLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                         &descriptorSetTransform, 1, FGE_RENDER_DEFAULT_DESCRIPTOR_SET_TRANSFORM);
+        commandBuffer->bindDescriptorSets(graphicPipeline->getPipelineLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                          &descriptorSetTransform, 1, FGE_RENDER_DEFAULT_DESCRIPTOR_SET_TRANSFORM);
     }
 
     //Check instances
@@ -426,8 +430,8 @@ void RenderTarget::draw(fge::RenderStates& states, fge::vulkan::GraphicPipeline*
                 }
 
                 auto descriptorSet = textureImage->getDescriptorSet().get();
-                commandBuffer.bindDescriptorSets(graphicPipeline->getPipelineLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                                 &descriptorSet, 1, FGE_RENDER_DEFAULT_DESCRIPTOR_SET_TEXTURE);
+                commandBuffer->bindDescriptorSets(graphicPipeline->getPipelineLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                                  &descriptorSet, 1, FGE_RENDER_DEFAULT_DESCRIPTOR_SET_TEXTURE);
             }
         }
 #endif //FGE_DEF_SERVER
@@ -438,8 +442,8 @@ void RenderTarget::draw(fge::RenderStates& states, fge::vulkan::GraphicPipeline*
             uint32_t const dynamicOffset = states._resInstances.getDynamicBufferSizes(i) * iInstance +
                                            states._resInstances.getDynamicBufferOffsets(i);
             auto descriptorSet = states._resInstances.getDynamicDescriptors(i)->get();
-            commandBuffer.bindDescriptorSets(graphicPipeline->getPipelineLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                             &descriptorSet, 1, 1, &dynamicOffset, 0);
+            commandBuffer->bindDescriptorSets(graphicPipeline->getPipelineLayout(), VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                              &descriptorSet, 1, 1, &dynamicOffset, 0);
         }
 
         uint32_t const vertexCount = states._resInstances.getVertexCount() == 0 ? states._vertexBuffer->getCount()
@@ -451,16 +455,16 @@ void RenderTarget::draw(fge::RenderStates& states, fge::vulkan::GraphicPipeline*
         {
             if (states._resInstances.getIndirectBuffer() != VK_NULL_HANDLE)
             { //Indirect draw
-                commandBuffer.drawIndirect(states._resInstances.getIndirectBuffer(), 0,
-                                           states._resInstances.getInstancesCount(), sizeof(VkDrawIndirectCommand));
+                commandBuffer->drawIndirect(states._resInstances.getIndirectBuffer(), 0,
+                                            states._resInstances.getInstancesCount(), sizeof(VkDrawIndirectCommand));
             }
             else
             {
-                commandBuffer.draw(vertexCount, states._resInstances.getInstancesCount(), vertexOffset, firstInstance);
+                commandBuffer->draw(vertexCount, states._resInstances.getInstancesCount(), vertexOffset, firstInstance);
             }
             break;
         }
-        commandBuffer.draw(vertexCount, 1, vertexOffset, firstInstance + iInstance);
+        commandBuffer->draw(vertexCount, 1, vertexOffset, firstInstance + iInstance);
     }
 }
 
