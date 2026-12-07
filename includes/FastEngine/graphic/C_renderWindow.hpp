@@ -70,7 +70,7 @@ public:
     [[nodiscard]] unsigned int getTargetFrameRate() const;
 
     [[nodiscard]] VkExtent2D getExtent2D() const override;
-    [[nodiscard]] fge::vulkan::CommandBuffer& getCommandBuffer() const override;
+    [[nodiscard]] fge::vulkan::CommandBuffer* getCommandBuffer() const override;
     [[nodiscard]] VkRenderPass getRenderPass() const override;
     [[nodiscard]] fge::vulkan::SurfaceWindow& getSurface() const;
 

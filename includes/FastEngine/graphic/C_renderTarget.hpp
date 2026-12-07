@@ -104,7 +104,7 @@ public:
     virtual Vector2u getSize() const = 0;
 
     [[nodiscard]] virtual VkExtent2D getExtent2D() const = 0;
-    [[nodiscard]] virtual fge::vulkan::CommandBuffer& getCommandBuffer() const = 0;
+    [[nodiscard]] virtual fge::vulkan::CommandBuffer* getCommandBuffer() const = 0;
     [[nodiscard]] virtual VkRenderPass getRenderPass() const = 0;
 
     enum class RequestResults

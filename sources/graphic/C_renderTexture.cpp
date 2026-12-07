@@ -199,9 +199,9 @@ VkExtent2D RenderTexture::getExtent2D() const
 {
     return this->g_textureImage.getExtent();
 }
-fge::vulkan::CommandBuffer& RenderTexture::getCommandBuffer() const
+fge::vulkan::CommandBuffer* RenderTexture::getCommandBuffer() const
 {
-    return this->g_commandBuffers[this->g_currentFrame];
+    return &this->g_commandBuffers[this->g_currentFrame];
 }
 VkRenderPass RenderTexture::getRenderPass() const
 {
