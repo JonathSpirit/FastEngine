@@ -46,11 +46,13 @@ ObjRenderMap::ObjRenderMap(fge::ObjRenderMap& r) :
     this->g_vertexBuffer.create(4, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP);
 }
 
+#ifndef FGE_DEF_SERVER
 void ObjRenderMap::onDraw([[maybe_unused]] fge::Scene const& scene, [[maybe_unused]] fge::RenderTarget& target)
 {
     this->_renderTexture.setClearColor(this->g_colorClear);
     this->_renderTexture.beginRenderPass(this->_renderTexture.prepareNextFrame(nullptr, FGE_RENDER_TIMEOUT_BLOCKING));
 }
+#endif
 
 void ObjRenderMap::setClearColor(fge::Color const& color)
 {
@@ -61,10 +63,12 @@ fge::Color const& ObjRenderMap::getClearColor() const
     return this->g_colorClear;
 }
 
+#ifndef FGE_DEF_SERVER
 void ObjRenderMap::first(fge::Scene& scene)
 {
     scene._onDraw.addObjectFunctor(&fge::ObjRenderMap::onDraw, this, this);
 }
+#endif
 
 #ifdef FGE_DEF_SERVER
 FGE_OBJ_UPDATE_BODY(ObjRenderMap) {}
