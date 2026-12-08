@@ -28,8 +28,7 @@ namespace fge
 
 RenderTarget::RenderTarget(fge::vulkan::Context const& context) :
         fge::vulkan::ContextAware(context),
-        _g_clearColor(fge::Color::White),
-        _g_forceGraphicPipelineUpdate(false)
+        _g_clearColor(fge::Color::White)
 {}
 
 void RenderTarget::initialize()
@@ -42,15 +41,13 @@ RenderTarget::RenderTarget(RenderTarget const& r) :
         fge::vulkan::ContextAware(r),
         g_defaultView(r.g_defaultView),
         g_view(r.g_view),
-        _g_clearColor(r._g_clearColor),
-        _g_forceGraphicPipelineUpdate(r._g_forceGraphicPipelineUpdate)
+        _g_clearColor(r._g_clearColor)
 {}
 RenderTarget::RenderTarget(RenderTarget&& r) noexcept :
         fge::vulkan::ContextAware(static_cast<fge::vulkan::ContextAware&&>(r)),
         g_defaultView(r.g_defaultView),
         g_view(r.g_view),
         _g_clearColor(r._g_clearColor),
-        _g_forceGraphicPipelineUpdate(r._g_forceGraphicPipelineUpdate),
         _g_graphicPipelineCache(std::move(r._g_graphicPipelineCache))
 {}
 
@@ -60,7 +57,6 @@ RenderTarget& RenderTarget::operator=(RenderTarget const& r)
     this->g_defaultView = r.g_defaultView;
     this->g_view = r.g_view;
     this->_g_clearColor = r._g_clearColor;
-    this->_g_forceGraphicPipelineUpdate = r._g_forceGraphicPipelineUpdate;
     return *this;
 }
 RenderTarget& RenderTarget::operator=(RenderTarget&& r) noexcept
@@ -69,7 +65,6 @@ RenderTarget& RenderTarget::operator=(RenderTarget&& r) noexcept
     this->g_defaultView = r.g_defaultView;
     this->g_view = r.g_view;
     this->_g_clearColor = r._g_clearColor;
-    this->_g_forceGraphicPipelineUpdate = r._g_forceGraphicPipelineUpdate;
     this->_g_graphicPipelineCache = std::move(r._g_graphicPipelineCache);
     return *this;
 }
@@ -325,7 +320,7 @@ void RenderTarget::draw(fge::RenderStates& states, fge::vulkan::GraphicPipeline*
     //Updating graphicPipeline
     auto const viewport = this->getViewport(this->getView());
 
-    graphicPipeline->updateIfNeeded(this->getRenderPass(), this->_g_forceGraphicPipelineUpdate);
+    graphicPipeline->updateIfNeeded(this->getRenderPass());
 
     if (states._resDescriptors.getCount() > 0)
     {

@@ -71,7 +71,7 @@ public:
 
     [[nodiscard]] VkExtent2D getExtent2D() const override;
     [[nodiscard]] fge::vulkan::CommandBuffer* getCommandBuffer() const override;
-    [[nodiscard]] VkRenderPass getRenderPass() const override;
+    [[nodiscard]] fge::vulkan::GraphicPipeline::RenderPassData getRenderPass() const override;
     [[nodiscard]] fge::vulkan::SurfaceWindow& getSurface() const;
 
     [[nodiscard]] VkCommandBufferInheritanceInfo getInheritanceInfo(uint32_t imageIndex) const;
@@ -93,7 +93,7 @@ private:
 
     fge::vulkan::SwapChain g_swapChain;
 
-    VkRenderPass g_renderPass = VK_NULL_HANDLE;
+    fge::vulkan::GraphicPipeline::RenderPassData g_renderPassData;
 
     std::vector<VkFramebuffer> g_swapChainFramebuffers;
 
