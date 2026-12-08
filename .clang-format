@@ -92,3 +92,5 @@ IncludeCategories:
   - Regex:           '<[[:alnum:].]+>'
     Priority:        4
 
+LineEnding: LF
+InsertNewlineAtEOF: true

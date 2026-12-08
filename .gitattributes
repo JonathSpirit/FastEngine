@@ -1,0 +1,18 @@
+# Line endings: LF everywhere (repository and working copy), whatever core.autocrlf is set to.
+* text=auto eol=lf
+
+# Windows scripts need CRLF to run correctly
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.xcf binary
+*.ogg binary
+*.wav binary
+*.ttf binary
+*.otf binary
+*.ico binary
