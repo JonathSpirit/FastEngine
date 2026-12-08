@@ -37,6 +37,7 @@ void RenderDummy::destroy() {}
 uint32_t RenderDummy::prepareNextFrame([[maybe_unused]] VkCommandBufferInheritanceInfo const* inheritanceInfo,
                                        [[maybe_unused]] uint64_t timeout_ns)
 {
+    this->getContext().startMainRenderTarget(*this);
     return 0; //always return 0 instead of FGE_RENDER_BAD_IMAGE_INDEX
 }
 void RenderDummy::beginRenderPass([[maybe_unused]] uint32_t imageIndex) {}
@@ -44,6 +45,7 @@ void RenderDummy::endRenderPass() {}
 void RenderDummy::display([[maybe_unused]] uint32_t imageIndex)
 {
     this->getContext().clearGraphicsCommandBuffers();
+    this->getContext().endMainRenderTarget(*this);
 }
 
 [[nodiscard]] Vector2u RenderDummy::getSize() const
