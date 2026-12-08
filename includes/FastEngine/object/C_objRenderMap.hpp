@@ -36,12 +36,16 @@ public:
 
     fge::Object* copy() override { return new fge::ObjRenderMap(); }
 
+#ifndef FGE_DEF_SERVER
     void onDraw(fge::Scene const& scene, fge::RenderTarget& target);
+#endif
 
     void setClearColor(fge::Color const& color);
     fge::Color const& getClearColor() const;
 
+#ifndef FGE_DEF_SERVER
     void first(fge::Scene& scene) override;
+#endif
     FGE_OBJ_UPDATE_DECLARE
     FGE_OBJ_DRAW_DECLARE
     void removed(fge::Scene& scene) override;
@@ -57,7 +61,9 @@ public:
     fge::RectFloat getGlobalBounds() const override;
     fge::RectFloat getLocalBounds() const override;
 
+#ifndef FGE_DEF_SERVER
     mutable fge::RenderTexture _renderTexture;
+#endif
 
 private:
     void updatePositions();

@@ -225,7 +225,6 @@ target_sources(${FGE_SERVER_LIB_NAME} PRIVATE
         sources/graphic/C_view.cpp
         sources/graphic/C_transformable.cpp
         sources/graphic/C_renderDummy.cpp
-        sources/graphic/C_renderTexture.cpp
         sources/graphic/C_renderTarget.cpp
         sources/graphic/shaderResources.cpp
         sources/graphic/C_ftFont.cpp)
