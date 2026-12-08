@@ -105,7 +105,7 @@ public:
 
     [[nodiscard]] virtual VkExtent2D getExtent2D() const = 0;
     [[nodiscard]] virtual fge::vulkan::CommandBuffer* getCommandBuffer() const = 0;
-    [[nodiscard]] virtual VkRenderPass getRenderPass() const = 0;
+    [[nodiscard]] virtual fge::vulkan::GraphicPipeline::RenderPassData getRenderPass() const = 0;
 
     enum class RequestResults
     {
@@ -140,8 +140,6 @@ protected:
     shader::ShaderManager::DataBlockPointer _g_defaultVertexShader;
 
     VkClearColorValue _g_clearColor;
-
-    bool _g_forceGraphicPipelineUpdate;
 
     mutable std::unordered_map<vulkan::GraphicPipeline::Key,
                                vulkan::GraphicPipeline,

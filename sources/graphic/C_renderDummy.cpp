@@ -59,9 +59,9 @@ fge::vulkan::CommandBuffer* RenderDummy::getCommandBuffer() const
 {
     return nullptr;
 }
-VkRenderPass RenderDummy::getRenderPass() const
+fge::vulkan::GraphicPipeline::RenderPassData RenderDummy::getRenderPass() const
 {
-    return VK_NULL_HANDLE;
+    return {VK_NULL_HANDLE, 0};
 }
 
 void RenderDummy::init()

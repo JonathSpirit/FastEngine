@@ -97,7 +97,13 @@ public:
     GraphicPipeline& operator=(GraphicPipeline const& r) = delete;
     GraphicPipeline& operator=(GraphicPipeline&& r) noexcept = delete;
 
-    bool updateIfNeeded(VkRenderPass renderPass, bool force = false);
+    struct RenderPassData
+    {
+        VkRenderPass _renderPass{VK_NULL_HANDLE};
+        unsigned int _generation{0};
+    };
+
+    bool updateIfNeeded(RenderPassData const& renderPassData, bool force = false);
 
     void clearShader(Shader::Type type = Shader::Type::SHADER_NONE);
     void setShader(Shader const& shader);
@@ -161,6 +167,8 @@ private:
 
     mutable VkPipelineLayout g_pipelineLayout;
     mutable VkPipeline g_graphicsPipeline;
+
+    RenderPassData g_renderPassData;
 };
 
 } // namespace fge::vulkan

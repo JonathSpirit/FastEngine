@@ -83,7 +83,8 @@ void RenderWindow::destroy()
             vkDestroyFramebuffer(logicalDevice, framebuffer, nullptr);
         }
 
-        vkDestroyRenderPass(logicalDevice, this->g_renderPass, nullptr);
+        vkDestroyRenderPass(logicalDevice, this->g_renderPassData._renderPass, nullptr);
+        this->g_renderPassData._renderPass = VK_NULL_HANDLE;
 
         this->g_swapChain.destroy();
 
@@ -157,17 +158,12 @@ void RenderWindow::beginRenderPass(uint32_t imageIndex)
     VkClearValue const clearColor = {.color = this->_g_clearColor};
 
     this->g_commandBuffers[this->g_currentFrame].beginRenderPass(
-            this->g_renderPass, this->g_swapChainFramebuffers[imageIndex], this->g_swapChain.getSwapChainExtent(),
-            clearColor, VK_SUBPASS_CONTENTS_INLINE);
+            this->g_renderPassData._renderPass, this->g_swapChainFramebuffers[imageIndex],
+            this->g_swapChain.getSwapChainExtent(), clearColor, VK_SUBPASS_CONTENTS_INLINE);
 }
 void RenderWindow::endRenderPass()
 {
     this->g_commandBuffers[this->g_currentFrame].endRenderPass();
-
-    if (this->_g_forceGraphicPipelineUpdate)
-    {
-        this->_g_forceGraphicPipelineUpdate = false;
-    }
 
     this->g_commandBuffers[this->g_currentFrame].end();
 }
@@ -266,9 +262,9 @@ fge::vulkan::CommandBuffer* RenderWindow::getCommandBuffer() const
 {
     return &this->g_commandBuffers[this->g_currentFrame];
 }
-VkRenderPass RenderWindow::getRenderPass() const
+vulkan::GraphicPipeline::RenderPassData RenderWindow::getRenderPass() const
 {
-    return this->g_renderPass;
+    return this->g_renderPassData;
 }
 fge::vulkan::SurfaceWindow& RenderWindow::getSurface() const
 {
@@ -279,7 +275,7 @@ VkCommandBufferInheritanceInfo RenderWindow::getInheritanceInfo(uint32_t imageIn
 {
     VkCommandBufferInheritanceInfo inheritanceInfo{};
     inheritanceInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO;
-    inheritanceInfo.renderPass = this->g_renderPass;
+    inheritanceInfo.renderPass = this->g_renderPassData._renderPass;
     inheritanceInfo.subpass = 0;
     inheritanceInfo.framebuffer = this->g_swapChainFramebuffers[imageIndex];
     return inheritanceInfo;
@@ -343,7 +339,7 @@ void RenderWindow::recreateSwapChain()
     }
     this->g_swapChainFramebuffers.clear();
 
-    vkDestroyRenderPass(this->getContext().getLogicalDevice().getDevice(), this->g_renderPass, nullptr);
+    vkDestroyRenderPass(this->getContext().getLogicalDevice().getDevice(), this->g_renderPassData._renderPass, nullptr);
 
     this->g_swapChain.create(this->g_surfaceWindow->getExtent(), this->getContext().getLogicalDevice(),
                              this->getContext().getPhysicalDevice(), this->getContext().getSurface(),
@@ -351,7 +347,7 @@ void RenderWindow::recreateSwapChain()
     this->createRenderPass();
     this->createFramebuffers();
 
-    this->_g_forceGraphicPipelineUpdate = true;
+    ++this->g_renderPassData._generation;
 }
 
 void RenderWindow::createRenderPass()
@@ -400,7 +396,7 @@ void RenderWindow::createRenderPass()
     renderPassInfo.pDependencies = &dependency;
 
     if (vkCreateRenderPass(this->getContext().getLogicalDevice().getDevice(), &renderPassInfo, nullptr,
-                           &this->g_renderPass) != VK_SUCCESS)
+                           &this->g_renderPassData._renderPass) != VK_SUCCESS)
     {
         throw fge::Exception("failed to create render pass!");
     }
@@ -416,7 +412,7 @@ void RenderWindow::createFramebuffers()
 
         VkFramebufferCreateInfo framebufferInfo{};
         framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        framebufferInfo.renderPass = this->g_renderPass;
+        framebufferInfo.renderPass = this->g_renderPassData._renderPass;
         framebufferInfo.attachmentCount = 1;
         framebufferInfo.pAttachments = attachments;
         framebufferInfo.width = this->g_swapChain.getSwapChainExtent().width;

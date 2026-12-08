@@ -61,7 +61,7 @@ public:
 
     [[nodiscard]] VkExtent2D getExtent2D() const override;
     [[nodiscard]] fge::vulkan::CommandBuffer* getCommandBuffer() const override;
-    [[nodiscard]] VkRenderPass getRenderPass() const override;
+    [[nodiscard]] fge::vulkan::GraphicPipeline::RenderPassData getRenderPass() const override;
 
     [[nodiscard]] fge::vulkan::TextureImage const& getTextureImage() const;
 
@@ -75,7 +75,7 @@ private:
 
     fge::vulkan::TextureImage g_textureImage;
 
-    VkRenderPass g_renderPass;
+    fge::vulkan::GraphicPipeline::RenderPassData g_renderPassData;
 
     VkFramebuffer g_framebuffer;
 

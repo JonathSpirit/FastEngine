@@ -48,7 +48,7 @@ public:
 
     [[nodiscard]] VkExtent2D getExtent2D() const override;
     [[nodiscard]] fge::vulkan::CommandBuffer* getCommandBuffer() const override;
-    [[nodiscard]] VkRenderPass getRenderPass() const override;
+    [[nodiscard]] fge::vulkan::GraphicPipeline::RenderPassData getRenderPass() const override;
 
 private:
     void init();

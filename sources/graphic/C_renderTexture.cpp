@@ -26,7 +26,7 @@ namespace fge
 RenderTexture::RenderTexture(glm::vec<2, int> const& size, fge::vulkan::Context const& context) :
         RenderTarget(context),
         g_textureImage(context),
-        g_renderPass(VK_NULL_HANDLE),
+        g_renderPassData(VK_NULL_HANDLE, 0),
         g_framebuffer(VK_NULL_HANDLE),
         g_commandBuffers({context}),
         g_currentFrame(0),
@@ -38,7 +38,7 @@ RenderTexture::RenderTexture(glm::vec<2, int> const& size, fge::vulkan::Context 
 RenderTexture::RenderTexture(RenderTexture const& r) :
         RenderTarget(r),
         g_textureImage(r.getContext()),
-        g_renderPass(VK_NULL_HANDLE),
+        g_renderPassData(VK_NULL_HANDLE, 0),
         g_framebuffer(VK_NULL_HANDLE),
         g_commandBuffers({r.getContext()}),
         g_currentFrame(0),
@@ -50,13 +50,13 @@ RenderTexture::RenderTexture(RenderTexture const& r) :
 RenderTexture::RenderTexture(RenderTexture&& r) noexcept :
         RenderTarget(static_cast<RenderTarget&&>(r)),
         g_textureImage(std::move(r.g_textureImage)),
-        g_renderPass(r.g_renderPass),
+        g_renderPassData(r.g_renderPassData),
         g_framebuffer(r.g_framebuffer),
         g_commandBuffers(std::move(r.g_commandBuffers)),
         g_currentFrame(r.g_currentFrame),
         g_isCreated(r.g_isCreated)
 {
-    r.g_renderPass = VK_NULL_HANDLE;
+    r.g_renderPassData = {VK_NULL_HANDLE, 0};
     r.g_framebuffer = VK_NULL_HANDLE;
     r.g_currentFrame = 0;
     r.g_isCreated = false;
@@ -79,13 +79,13 @@ RenderTexture& RenderTexture::operator=(RenderTexture&& r) noexcept
     this->verifyContext(r);
     this->destroy();
     this->g_textureImage = std::move(r.g_textureImage);
-    this->g_renderPass = r.g_renderPass;
+    this->g_renderPassData = r.g_renderPassData;
     this->g_framebuffer = r.g_framebuffer;
     this->g_commandBuffers = std::move(r.g_commandBuffers);
     this->g_currentFrame = r.g_currentFrame;
     this->g_isCreated = r.g_isCreated;
 
-    r.g_renderPass = VK_NULL_HANDLE;
+    r.g_renderPassData = {VK_NULL_HANDLE, 0};
     r.g_framebuffer = VK_NULL_HANDLE;
     r.g_currentFrame = 0;
     r.g_isCreated = false;
@@ -114,11 +114,12 @@ void RenderTexture::destroy()
             commandBuffer.destroy();
         }
         this->getContext()._garbageCollector.push(fge::vulkan::GarbageFramebuffer(this->g_framebuffer, logicalDevice));
-        this->getContext()._garbageCollector.push(fge::vulkan::GarbageRenderPass(this->g_renderPass, logicalDevice));
+        this->getContext()._garbageCollector.push(
+                fge::vulkan::GarbageRenderPass(this->g_renderPassData._renderPass, logicalDevice));
 
         this->g_textureImage.destroy();
 
-        this->g_renderPass = VK_NULL_HANDLE;
+        this->g_renderPassData._renderPass = VK_NULL_HANDLE;
         this->g_framebuffer = VK_NULL_HANDLE;
         this->g_currentFrame = 0;
 
@@ -142,9 +143,9 @@ void RenderTexture::beginRenderPass([[maybe_unused]] uint32_t imageIndex)
 
     VkClearValue const clearColor = {.color = this->_g_clearColor};
 
-    this->g_commandBuffers[this->g_currentFrame].beginRenderPass(this->g_renderPass, this->g_framebuffer,
-                                                                 this->g_textureImage.getExtent(), clearColor,
-                                                                 VK_SUBPASS_CONTENTS_INLINE);
+    this->g_commandBuffers[this->g_currentFrame].beginRenderPass(this->g_renderPassData._renderPass,
+                                                                 this->g_framebuffer, this->g_textureImage.getExtent(),
+                                                                 clearColor, VK_SUBPASS_CONTENTS_INLINE);
 }
 void RenderTexture::endRenderPass()
 {
@@ -203,9 +204,9 @@ fge::vulkan::CommandBuffer* RenderTexture::getCommandBuffer() const
 {
     return &this->g_commandBuffers[this->g_currentFrame];
 }
-VkRenderPass RenderTexture::getRenderPass() const
+fge::vulkan::GraphicPipeline::RenderPassData RenderTexture::getRenderPass() const
 {
-    return this->g_renderPass;
+    return this->g_renderPassData;
 }
 
 fge::vulkan::TextureImage const& RenderTexture::getTextureImage() const
@@ -293,10 +294,11 @@ void RenderTexture::createRenderPass()
     renderPassInfo.pDependencies = dependencies.data();
 
     if (vkCreateRenderPass(this->getContext().getLogicalDevice().getDevice(), &renderPassInfo, nullptr,
-                           &this->g_renderPass) != VK_SUCCESS)
+                           &this->g_renderPassData._renderPass) != VK_SUCCESS)
     {
         throw fge::Exception("failed to create render pass!");
     }
+    ++this->g_renderPassData._generation;
 }
 
 void RenderTexture::createFramebuffer()
@@ -305,7 +307,7 @@ void RenderTexture::createFramebuffer()
 
     VkFramebufferCreateInfo framebufferInfo{};
     framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-    framebufferInfo.renderPass = this->g_renderPass;
+    framebufferInfo.renderPass = this->g_renderPassData._renderPass;
     framebufferInfo.attachmentCount = 1;
     framebufferInfo.pAttachments = attachments;
     framebufferInfo.width = this->g_textureImage.getSize().x;
