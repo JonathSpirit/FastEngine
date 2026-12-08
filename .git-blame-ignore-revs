@@ -1,0 +1,5 @@
+# Commits ignored by git blame (whitespace / line endings only)
+# Usage: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Normalize line endings to LF and add missing final newlines
+3de139e0dba0630da507ea3ab1af3835216029b8
