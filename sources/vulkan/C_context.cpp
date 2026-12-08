@@ -598,7 +598,6 @@ void Context::startMainRenderTarget(RenderTarget& renderTarget) const
     {
         this->g_mainRenderTarget = &renderTarget;
         this->g_globalTransform._transformsCount = 0;
-        this->g_globalTransform.update();
     }
 }
 RenderTarget* Context::getMainRenderTarget() const
@@ -631,16 +630,15 @@ fge::TransformUboData const* Context::getGlobalTransform(uint32_t index) const
 }
 std::pair<uint32_t, fge::TransformUboData*> Context::requestGlobalTransform() const
 {
-    auto const index = this->g_globalTransform._transformsCount++;
+    auto& globalTransform = this->g_globalTransform;
 
-    auto const maxSize = this->g_globalTransform._transforms.getBufferSize() / fge::TransformUboData::uboSize;
-    if (this->g_globalTransform._transformsCount >= maxSize)
+    if (globalTransform._transformsCount >= globalTransform.getCapacity())
     {
-        this->g_globalTransform._transforms.resize(fge::TransformUboData::uboSize * maxSize * 2);
-        this->g_globalTransform._needUpdate = true;
+        globalTransform.grow(globalTransform._transformsCount + 1);
     }
 
-    return {index, static_cast<fge::TransformUboData*>(this->g_globalTransform._transforms.getBufferMapped()) + index};
+    auto const index = globalTransform._transformsCount++;
+    return {index, static_cast<fge::TransformUboData*>(globalTransform._transforms.getBufferMapped()) + index};
 }
 
 void Context::clearLayoutPipelineCache() const
@@ -856,14 +854,12 @@ bool Context::stopTextInput() const
 
 Context::GlobalTransform::GlobalTransform(vulkan::Context const& context) :
         _transforms(context, vulkan::UniformBuffer::Types::STORAGE_BUFFER),
-        _transformsCount(0),
-        _needUpdate(false)
+        _transformsCount(0)
 {}
 
 void Context::GlobalTransform::init(vulkan::Context const& context)
 {
     this->_transformsCount = 0;
-    this->_needUpdate = false;
 
     this->_transforms.create(FGE_CONTEXT_GLOBALTRANSFORMS_COUNT_START * fge::TransformUboData::uboSize,
                              vulkan::UniformBuffer::Types::STORAGE_BUFFER);
@@ -877,24 +873,41 @@ void Context::GlobalTransform::init(vulkan::Context const& context)
                                                        VK_WHOLE_SIZE);
     this->_descriptorSet.updateDescriptorSet(&descriptor, 1);
 }
-void Context::GlobalTransform::update()
+void Context::GlobalTransform::grow(uint32_t minCapacity)
 {
-    if (this->_needUpdate)
+    auto const capacity = this->getCapacity();
+    if (minCapacity <= capacity)
     {
-        this->_needUpdate = false;
-
-        //TODO
-        //Can cause flickering as descriptor set can't be updated while in use (whitout extension)
-        auto const* context = this->_descriptorSet.getContext();
-        this->_descriptorSet = context->getTransformDescriptorPool()
-                                       .allocateDescriptorSet(context->getTransformLayout().getLayout())
-                                       .value();
-
-        vulkan::DescriptorSet::Descriptor const descriptor(this->_transforms, FGE_VULKAN_TRANSFORM_BINDING,
-                                                           vulkan::DescriptorSet::Descriptor::BufferTypes::STORAGE,
-                                                           VK_WHOLE_SIZE);
-        this->_descriptorSet.updateDescriptorSet(&descriptor, 1);
+        return;
     }
+
+    uint32_t newCapacity = capacity == 0 ? FGE_CONTEXT_GLOBALTRANSFORMS_COUNT_START : capacity;
+    while (newCapacity < minCapacity)
+    {
+        newCapacity *= 2;
+    }
+
+    //The previous buffer is given to the garbage collector by resize() and the content is copied
+    this->_transforms.resize(static_cast<VkDeviceSize>(newCapacity) * fge::TransformUboData::uboSize);
+
+#ifndef FGE_DEF_SERVER
+    //The previous descriptor set can already be bound in a command buffer, so we can't update it.
+    //Instead, a new one is allocated now and the previous one is given to the garbage collector (it stays valid
+    //for the commands already recorded). Every following draw will bind this new descriptor set.
+    auto const& context = this->_transforms.getContext();
+    this->_descriptorSet = context.getTransformDescriptorPool()
+                                   .allocateDescriptorSet(context.getTransformLayout().getLayout())
+                                   .value();
+
+    vulkan::DescriptorSet::Descriptor const descriptor(this->_transforms, FGE_VULKAN_TRANSFORM_BINDING,
+                                                       vulkan::DescriptorSet::Descriptor::BufferTypes::STORAGE,
+                                                       VK_WHOLE_SIZE);
+    this->_descriptorSet.updateDescriptorSet(&descriptor, 1);
+#endif
+}
+uint32_t Context::GlobalTransform::getCapacity() const
+{
+    return static_cast<uint32_t>(this->_transforms.getBufferSize() / fge::TransformUboData::uboSize);
 }
 
 void Context::createCommandPool()

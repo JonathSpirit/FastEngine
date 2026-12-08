@@ -503,8 +503,11 @@ uint32_t RenderTarget::requestGlobalTransform(fge::Transformable const& transfor
 uint32_t RenderTarget::requestGlobalTransform(fge::Transformable const& transformable,
                                               fge::TransformUboData const& parentTransform) const
 {
+    //Computed before the request, as parentTransform can be inside the global transforms buffer
+    //and this buffer can grow (and move) during the request
+    auto const modelTransform = parentTransform._modelTransform * transformable.getTransform();
     auto transform = this->getContext().requestGlobalTransform();
-    transform.second->_modelTransform = parentTransform._modelTransform * transformable.getTransform();
+    transform.second->_modelTransform = modelTransform;
     return transform.first;
 }
 uint32_t RenderTarget::requestGlobalTransform(fge::Transformable const& transformable,
