@@ -46,7 +46,7 @@
 
 #define FGE_CONTEXT_OUTSIDE_RENDER_SCOPE_COMMAND_WAITSTAGE VK_PIPELINE_STAGE_VERTEX_INPUT_BIT
 
-#define FGE_CONTEXT_GLOBALTRANSFORMS_COUNT_START 200
+#define FGE_CONTEXT_GLOBALTRANSFORMS_COUNT_START 64
 
 namespace fge
 {
@@ -90,17 +90,36 @@ public:
         friend class Context;
     };
 
+    /**
+     * \struct GlobalTransform
+     * \brief Storage buffer that holds every transform requested during a frame
+     *
+     * When the buffer is full, a bigger buffer is created (the content is copied) and a new descriptor set
+     * pointing to it is allocated immediately, so every following draw binds the new descriptor set.
+     *
+     * Commands that were recorded before keep using the previous buffer and descriptor set : both are given to
+     * the garbage collector and stay alive until the frame is done.
+     *
+     * A descriptor set that is maybe in use is never updated, so no extension is needed.
+     *
+     * The buffer is never shrunk, its capacity stay at the biggest amount of transforms requested in a frame.
+     */
     struct GlobalTransform
     {
         GlobalTransform(vulkan::Context const& context);
 
         void init(vulkan::Context const& context);
-        void update();
+        /**
+         * \brief Grow the buffer if needed and immediately allocate a new descriptor set
+         *
+         * \param minCapacity The minimum number of transforms that the buffer must be able to hold
+         */
+        void grow(uint32_t minCapacity);
+        [[nodiscard]] uint32_t getCapacity() const;
 
         vulkan::UniformBuffer _transforms;
         vulkan::DescriptorSet _descriptorSet;
         uint32_t _transformsCount;
-        bool _needUpdate;
     };
 
     Context();
@@ -385,6 +404,14 @@ public:
 
     [[nodiscard]] GlobalTransform const& getGlobalTransform() const;
     [[nodiscard]] fge::TransformUboData const* getGlobalTransform(uint32_t index) const;
+    /**
+     * \brief Request a new transform in the global transforms buffer
+     *
+     * \warning The returned pointer, and every pointer previously returned by getGlobalTransform(index),
+     * become invalid on the next call of this function as the buffer can grow. Keep the index instead.
+     *
+     * \return A pair with the index of the transform and a pointer to it
+     */
     [[nodiscard]] std::pair<uint32_t, fge::TransformUboData*> requestGlobalTransform() const;
 
     void clearLayoutPipelineCache() const;
