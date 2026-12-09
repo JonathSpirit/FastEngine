@@ -62,11 +62,28 @@ public:
     /**
      * \brief Constructor to apply to size of the window and the position
      *
-     * \param windowSize The size of the window
+     * The size in pixels is set to the same value as the window size.
+     *
+     * \param windowSize The size of the window (window coordinates)
      * \param windowPosition The position of the window
      */
     explicit Event(fge::Vector2i const& windowSize, fge::Vector2i const& windowPosition) :
             g_windowSize(windowSize),
+            g_windowPixelSize(windowSize),
+            g_windowPosition(windowPosition)
+    {}
+    /**
+     * \brief Constructor to apply to size of the window (window coordinates and pixels) and the position
+     *
+     * \param windowSize The size of the window (window coordinates)
+     * \param windowPixelSize The size of the window in pixels
+     * \param windowPosition The position of the window
+     */
+    explicit Event(fge::Vector2i const& windowSize,
+                   fge::Vector2i const& windowPixelSize,
+                   fge::Vector2i const& windowPosition) :
+            g_windowSize(windowSize),
+            g_windowPixelSize(windowPixelSize),
             g_windowPosition(windowPosition)
     {}
     /**
@@ -137,11 +154,24 @@ public:
     uint32_t getKeyUnicode() const;
 
     /**
-     * \brief Get the window size
+     * \brief Get the window size in window coordinates
      *
-     * \return The window size
+     * Updated by the SDL_EVENT_WINDOW_RESIZED event.
+     * On some platforms with high pixel density (macOS, Wayland, ...), window coordinates are not pixels,
+     * see getWindowPixelSize().
+     *
+     * \return The window size in window coordinates
      */
     fge::Vector2i const& getWindowSize() const;
+    /**
+     * \brief Get the window size in pixels
+     *
+     * Updated by the SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED event.
+     * This is the size of the drawable area, the same as RenderWindow::getSize().
+     *
+     * \return The window size in pixels
+     */
+    fge::Vector2i const& getWindowPixelSize() const;
     /**
      * \brief Get the window position
      *
@@ -299,6 +329,7 @@ private:
 
     //Window size
     fge::Vector2i g_windowSize;
+    fge::Vector2i g_windowPixelSize;
     fge::Vector2i g_windowPosition;
 };
 

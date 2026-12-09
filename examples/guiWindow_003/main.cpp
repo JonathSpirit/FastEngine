@@ -176,10 +176,10 @@ public:
             {
                 running = false;
             }
-            if (event.isEventType(SDL_EVENT_WINDOW_RESIZED))
+            if (event.isEventType(SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED))
             {
                 auto view = renderWindow.getView();
-                view.resizeFixCenter({event.getWindowSize().x, event.getWindowSize().y});
+                view.resizeFixCenter({event.getWindowPixelSize().x, event.getWindowPixelSize().y});
                 renderWindow.setView(view);
                 guiElementHandler.checkViewSize();
             }

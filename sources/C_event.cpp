@@ -28,6 +28,7 @@ namespace fge
 Event::Event(fge::vulkan::SurfaceWindow const& surfaceWindow)
 {
     this->g_windowSize = surfaceWindow.getSize();
+    this->g_windowPixelSize = surfaceWindow.getSizeInPixels();
     this->g_windowPosition = surfaceWindow.getPosition();
 }
 Event::Event(fge::RenderWindow const& renderWindow) :
@@ -59,6 +60,8 @@ void Event::clear()
     //Window size
     this->g_windowSize.x = 0;
     this->g_windowSize.y = 0;
+    this->g_windowPixelSize.x = 0;
+    this->g_windowPixelSize.y = 0;
     this->g_windowPosition.x = 0;
     this->g_windowPosition.y = 0;
 }
@@ -110,9 +113,12 @@ void Event::process(SDL_Event const& evt)
         this->g_windowPosition.y = evt.window.data2;
         break;
     case SDL_EVENT_WINDOW_RESIZED:
-    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
         this->g_windowSize.x = evt.window.data1;
         this->g_windowSize.y = evt.window.data2;
+        break;
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        this->g_windowPixelSize.x = evt.window.data1;
+        this->g_windowPixelSize.y = evt.window.data2;
         break;
 
     case SDL_EVENT_KEY_DOWN:
@@ -313,6 +319,10 @@ fge::Vector2i const& Event::getWindowSize() const
 {
     return this->g_windowSize;
 }
+fge::Vector2i const& Event::getWindowPixelSize() const
+{
+    return this->g_windowPixelSize;
+}
 fge::Vector2i const& Event::getWindowPos() const
 {
     return this->g_windowPosition;
@@ -357,6 +367,7 @@ fge::net::Packet& Event::pack(fge::net::Packet& pck)
     pck << this->g_mouseWheelVerticalDelta;
 
     pck << this->g_windowSize;
+    pck << this->g_windowPixelSize;
     pck << this->g_windowPosition;
 
     return pck;
@@ -377,6 +388,7 @@ fge::net::Packet& Event::unpack(fge::net::Packet& pck)
     pck >> this->g_mouseWheelVerticalDelta;
 
     pck >> this->g_windowSize;
+    pck >> this->g_windowPixelSize;
     pck >> this->g_windowPosition;
 
     return pck;

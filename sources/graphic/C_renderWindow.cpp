@@ -31,7 +31,7 @@ namespace
 
 bool ResizeCallback(void* userdata, SDL_Event* event)
 {
-    if (event->type == SDL_EVENT_WINDOW_RESIZED)
+    if (event->type == SDL_EVENT_WINDOW_RESIZED || event->type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
     {
         static_cast<fge::RenderWindow*>(userdata)->onResize();
     }
