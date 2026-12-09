@@ -41,7 +41,7 @@ void GuiElementHandler::setEventCallback()
 void GuiElementHandler::onMouseWheelScrolled(fge::Event const& evt, SDL_MouseWheelEvent const& arg)
 {
     fge::GuiElementContext context{};
-    context._mousePosition = {arg.mouse_x, arg.mouse_y};
+    context._mousePosition = fge::Event::WindowCoordsToPixels(arg.windowID, {arg.mouse_x, arg.mouse_y});
     context._mouseGuiPosition =
             this->g_target->mapFramebufferCoordsToWorldSpace(context._mousePosition, this->g_target->getDefaultView());
     context._handler = this;
@@ -70,7 +70,7 @@ void GuiElementHandler::onMouseWheelScrolled(fge::Event const& evt, SDL_MouseWhe
 void GuiElementHandler::onMouseButtonPressed(fge::Event const& evt, SDL_MouseButtonEvent const& arg)
 {
     fge::GuiElementContext context{};
-    context._mousePosition = {arg.x, arg.y};
+    context._mousePosition = fge::Event::WindowCoordsToPixels(arg.windowID, {arg.x, arg.y});
     context._mouseGuiPosition =
             this->g_target->mapFramebufferCoordsToWorldSpace(context._mousePosition, this->g_target->getDefaultView());
     context._handler = this;
@@ -99,7 +99,7 @@ void GuiElementHandler::onMouseButtonPressed(fge::Event const& evt, SDL_MouseBut
 void GuiElementHandler::onMouseButtonReleased(fge::Event const& evt, SDL_MouseButtonEvent const& arg)
 {
     fge::GuiElementContext context{};
-    context._mousePosition = {arg.x, arg.y};
+    context._mousePosition = fge::Event::WindowCoordsToPixels(arg.windowID, {arg.x, arg.y});
     context._mouseGuiPosition =
             this->g_target->mapFramebufferCoordsToWorldSpace(context._mousePosition, this->g_target->getDefaultView());
     context._handler = this;
@@ -128,7 +128,7 @@ void GuiElementHandler::onMouseButtonReleased(fge::Event const& evt, SDL_MouseBu
 void GuiElementHandler::onMouseMoved(fge::Event const& evt, SDL_MouseMotionEvent const& arg)
 {
     fge::GuiElementContext context{};
-    context._mousePosition = {arg.x, arg.y};
+    context._mousePosition = fge::Event::WindowCoordsToPixels(arg.windowID, {arg.x, arg.y});
     context._mouseGuiPosition =
             this->g_target->mapFramebufferCoordsToWorldSpace(context._mousePosition, this->g_target->getDefaultView());
     context._handler = this;

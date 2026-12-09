@@ -412,10 +412,13 @@ std::size_t Hash(void const* key, std::size_t len, std::size_t seed)
 #ifndef FGE_DEF_SERVER
 bool IsMouseOn(fge::RenderTarget const& target, fge::RectFloat const& zone)
 {
-    float x = 0; //TODO: SDL2 was with int instead of float.
-    float y = 0; // For the transition, we will stay on int.
+    float x = 0;
+    float y = 0;
     SDL_GetMouseState(&x, &y);
-    return zone.contains(target.mapFramebufferCoordsToViewSpace({static_cast<int>(x), static_cast<int>(y)}));
+    //The position is relative to the window that has the mouse focus and in window coordinates
+    SDL_Window* focusWindow = SDL_GetMouseFocus();
+    SDL_WindowID const windowId = focusWindow != nullptr ? SDL_GetWindowID(focusWindow) : 0;
+    return zone.contains(target.mapFramebufferCoordsToViewSpace(fge::Event::WindowCoordsToPixels(windowId, {x, y})));
 }
 bool IsMouseOn(fge::Vector2f const& mousePos, fge::RectFloat const& zone)
 {

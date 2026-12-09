@@ -72,6 +72,19 @@ public:
      */
     [[nodiscard]] Vector2u getSize() const override;
 
+    /**
+     * \brief Convert a position in window coordinates of this window to framebuffer coordinates (pixels)
+     *
+     * Useful for positions directly retrieved from SDL (SDL_GetMouseState(), ...).
+     * Mouse positions from fge::Event and fge::GuiElementHandler are already converted.
+     *
+     * \see fge::Event::WindowCoordsToPixels
+     *
+     * \param point The position in window coordinates
+     * \return The position in framebuffer coordinates (pixels)
+     */
+    [[nodiscard]] Vector2i mapWindowCoordsToFramebuffer(Vector2f const& point) const;
+
     void setPresentMode(VkPresentModeKHR presentMode);
     [[nodiscard]] VkPresentModeKHR getPresentMode() const;
 

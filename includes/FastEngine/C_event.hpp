@@ -136,6 +136,21 @@ public:
     void process(unsigned int maxEventCount = FGE_EVENT_DEFAULT_MAXEVENTCOUNT);
 #endif //FGE_DEF_SERVER
 
+    /**
+     * \brief Convert a position in window coordinates to pixels
+     *
+     * SDL gives mouse positions in window coordinates. On some platforms with high pixel density
+     * (macOS, Wayland, ...), window coordinates are not pixels, so the position must be multiplied by the
+     * pixel density of the window before using RenderTarget::mapFramebufferCoordsToWorldSpace() and others.
+     *
+     * If the window can't be found, the position is returned unchanged.
+     *
+     * \param windowId The SDL window ID (given by every SDL mouse event)
+     * \param position The position in window coordinates
+     * \return The position in pixels
+     */
+    [[nodiscard]] static fge::Vector2i WindowCoordsToPixels(SDL_WindowID windowId, fge::Vector2f const& position);
+
     void pushType(SDL_EventType type); ///TODO: add comments
     void popType(SDL_EventType type);
 
@@ -189,6 +204,11 @@ public:
 
     /**
      * \brief Get the mouse pixel position
+     *
+     * The position is in pixels (framebuffer coordinates), already converted from window coordinates,
+     * so it can be directly used with RenderTarget::mapFramebufferCoordsToWorldSpace() and others.
+     *
+     * \see WindowCoordsToPixels
      *
      * \return The mouse pixel position
      */
