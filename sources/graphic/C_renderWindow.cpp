@@ -235,6 +235,16 @@ void RenderWindow::display(uint32_t imageIndex)
     return {extent.width, extent.height};
 }
 
+Vector2i RenderWindow::mapWindowCoordsToFramebuffer(Vector2f const& point) const
+{
+    if (this->g_surfaceWindow->getType() == fge::vulkan::SurfaceWindow::Types::SDL)
+    {
+        auto* window = static_cast<fge::vulkan::SurfaceSDLWindow const*>(this->g_surfaceWindow)->getWindow();
+        return fge::Event::WindowCoordsToPixels(SDL_GetWindowID(window), point);
+    }
+    return static_cast<Vector2i>(point);
+}
+
 void RenderWindow::setPresentMode(VkPresentModeKHR presentMode)
 {
     this->g_presentMode = presentMode;

@@ -158,20 +158,20 @@ void Event::process(SDL_Event const& evt)
     case SDL_EVENT_MOUSE_MOTION:
         this->g_mouseRelativeMotion.x = evt.motion.xrel;
         this->g_mouseRelativeMotion.y = evt.motion.yrel;
-        this->g_mousePixelPosition.x = evt.motion.x;
-        this->g_mousePixelPosition.y = evt.motion.y;
+        this->g_mousePixelPosition =
+                fge::Event::WindowCoordsToPixels(evt.motion.windowID, {evt.motion.x, evt.motion.y});
         this->_onMouseMotion.call(*this, evt.motion);
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
         this->g_mouseButtons |= SDL_BUTTON_MASK(evt.button.button);
-        this->g_mousePixelPosition.x = evt.button.x;
-        this->g_mousePixelPosition.y = evt.button.y;
+        this->g_mousePixelPosition =
+                fge::Event::WindowCoordsToPixels(evt.button.windowID, {evt.button.x, evt.button.y});
         this->_onMouseButtonDown.call(*this, evt.button);
         break;
     case SDL_EVENT_MOUSE_BUTTON_UP:
         this->g_mouseButtons &= ~SDL_BUTTON_MASK(evt.button.button);
-        this->g_mousePixelPosition.x = evt.button.x;
-        this->g_mousePixelPosition.y = evt.button.y;
+        this->g_mousePixelPosition =
+                fge::Event::WindowCoordsToPixels(evt.button.windowID, {evt.button.x, evt.button.y});
         this->_onMouseButtonUp.call(*this, evt.button);
         break;
     case SDL_EVENT_MOUSE_WHEEL:
@@ -295,6 +295,20 @@ void Event::process(unsigned int maxEventCount)
     }
 }
 #endif //FGE_DEF_SERVER
+
+fge::Vector2i Event::WindowCoordsToPixels(SDL_WindowID windowId, fge::Vector2f const& position)
+{
+    float density = 1.0f;
+    if (SDL_Window* window = SDL_GetWindowFromID(windowId))
+    {
+        float const windowDensity = SDL_GetWindowPixelDensity(window);
+        if (windowDensity > 0.0f)
+        {
+            density = windowDensity;
+        }
+    }
+    return static_cast<fge::Vector2i>(position * density);
+}
 
 void Event::pushType(SDL_EventType type)
 {
