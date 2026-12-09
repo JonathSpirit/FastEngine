@@ -106,15 +106,36 @@ public:
             Surface(instance)
     {}
 
+    /**
+     * \brief Get the extent of the surface in pixels
+     *
+     * \return The size in pixels (see getSizeInPixels())
+     */
     [[nodiscard]] inline VkExtent2D getExtent() const override
     {
-        auto const size = this->getSize();
+        auto const size = this->getSizeInPixels();
         return {static_cast<uint32_t>(size.x), static_cast<uint32_t>(size.y)};
     }
 
     [[nodiscard]] virtual Types getType() const = 0;
 
+    /**
+     * \brief Get the size of the window in window coordinates
+     *
+     * On some platforms with high pixel density (macOS, Wayland, ...), window coordinates are not pixels.
+     * Use getSizeInPixels() for everything related to rendering.
+     *
+     * \return The size of the window in window coordinates
+     */
     [[nodiscard]] virtual fge::Vector2i getSize() const = 0;
+    /**
+     * \brief Get the size of the window drawable area in pixels
+     *
+     * This is the size that must be used for rendering (swapchain, framebuffer, ...).
+     *
+     * \return The size of the window in pixels
+     */
+    [[nodiscard]] virtual fge::Vector2i getSizeInPixels() const = 0;
     [[nodiscard]] virtual fge::Vector2i getPosition() const = 0;
 };
 
@@ -167,6 +188,7 @@ public:
     [[nodiscard]] Types getType() const override;
 
     [[nodiscard]] fge::Vector2i getSize() const override;
+    [[nodiscard]] fge::Vector2i getSizeInPixels() const override;
     [[nodiscard]] fge::Vector2i getPosition() const override;
 
     [[nodiscard]] SDL_Window* getWindow() const;

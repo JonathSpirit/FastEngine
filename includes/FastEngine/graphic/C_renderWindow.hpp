@@ -61,6 +61,15 @@ public:
     void endRenderPass() override;
     void display(uint32_t imageIndex) override;
 
+    /**
+     * \brief Get the size of the render target in pixels
+     *
+     * This is the size of the swapchain images (the framebuffer), not the window size in window coordinates.
+     * On some platforms with high pixel density (macOS, Wayland, ...) both can be different,
+     * see SurfaceWindow::getSize() and SurfaceWindow::getSizeInPixels().
+     *
+     * \return The size in pixels
+     */
     [[nodiscard]] Vector2u getSize() const override;
 
     void setPresentMode(VkPresentModeKHR presentMode);

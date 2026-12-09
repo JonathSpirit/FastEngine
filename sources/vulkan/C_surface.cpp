@@ -238,6 +238,12 @@ fge::Vector2i SurfaceSDLWindow::getSize() const
     SDL_GetWindowSize(this->g_window, &size.x, &size.y);
     return size;
 }
+fge::Vector2i SurfaceSDLWindow::getSizeInPixels() const
+{
+    fge::Vector2i size{0};
+    SDL_GetWindowSizeInPixels(this->g_window, &size.x, &size.y);
+    return size;
+}
 fge::Vector2i SurfaceSDLWindow::getPosition() const
 {
     fge::Vector2i position{0};

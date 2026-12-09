@@ -231,7 +231,8 @@ void RenderWindow::display(uint32_t imageIndex)
 
 [[nodiscard]] Vector2u RenderWindow::getSize() const
 {
-    return static_cast<Vector2u>(this->g_surfaceWindow->getSize());
+    auto const extent = this->g_swapChain.getSwapChainExtent();
+    return {extent.width, extent.height};
 }
 
 void RenderWindow::setPresentMode(VkPresentModeKHR presentMode)
@@ -289,7 +290,9 @@ uint32_t RenderWindow::getCurrentFrame() const
 void RenderWindow::onResize()
 {
     this->g_framebufferResized = true;
-    this->resetDefaultView();
+    //The swapchain is only re-created after the next display(), so getSize() still return the old extent here.
+    //We directly use the new size in pixels in order to have an up-to-date default view right after the event.
+    this->resetDefaultView(static_cast<Vector2u>(this->g_surfaceWindow->getSizeInPixels()));
 }
 
 void RenderWindow::init()
@@ -321,13 +324,13 @@ void RenderWindow::init()
 
 void RenderWindow::recreateSwapChain()
 {
-    auto windowSize = this->g_surfaceWindow->getSize();
+    auto windowSize = this->g_surfaceWindow->getSizeInPixels();
 
     SDL_Event event;
 
     while (windowSize.x == 0 || windowSize.y == 0)
     {
-        windowSize = this->g_surfaceWindow->getSize();
+        windowSize = this->g_surfaceWindow->getSizeInPixels();
         SDL_WaitEvent(&event);
     }
 
@@ -348,6 +351,9 @@ void RenderWindow::recreateSwapChain()
     this->createFramebuffers();
 
     ++this->g_renderPassData._generation;
+
+    //The swapchain extent can be slightly different from the size returned by the window
+    this->resetDefaultView();
 }
 
 void RenderWindow::createRenderPass()
