@@ -134,6 +134,7 @@ private:
 protected:
     void refreshShaderCache();
     void resetDefaultView();
+    void resetDefaultView(Vector2u const& size);
 
     shader::ShaderManager::DataBlockPointer _g_defaultFragmentShader;
     shader::ShaderManager::DataBlockPointer _g_defaultNoTextureFragmentShader;

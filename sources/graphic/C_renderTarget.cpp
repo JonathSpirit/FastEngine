@@ -547,8 +547,11 @@ void RenderTarget::refreshShaderCache()
 }
 void RenderTarget::resetDefaultView()
 {
-    this->g_defaultView.reset(
-            {0.0f, 0.0f, static_cast<float>(this->getSize().x), static_cast<float>(this->getSize().y)});
+    this->resetDefaultView(this->getSize());
+}
+void RenderTarget::resetDefaultView(Vector2u const& size)
+{
+    this->g_defaultView.reset({0.0f, 0.0f, static_cast<float>(size.x), static_cast<float>(size.y)});
 }
 
 } // namespace fge
