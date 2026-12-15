@@ -1,6 +1,12 @@
+#ifndef _FGE_C_STATE_HPP_INCLUDED
+#define _FGE_C_STATE_HPP_INCLUDED
+
 #include <algorithm>
+#include <cstddef>
 #include <iostream>
 #include <optional>
+#include <stdexcept>
+#include <string_view>
 
 namespace fge
 {
@@ -18,7 +24,7 @@ struct CompTimeStr
     }
 
     template<std::size_t N2>
-    [[nodiscard]] consteval bool operator==(CompTimeStr<N2> const s) const
+    [[nodiscard]] consteval bool operator==([[maybe_unused]] CompTimeStr<N2> const s) const
     {
         return false;
     }
@@ -87,30 +93,50 @@ template<CompTimeStr... TArgs>
 class StateMachine : public BaseStateMachine
 {
 public:
-    constexpr StateMachine(std::size_t index) :
-            BaseStateMachine(index)
+    class State
     {
-        static_assert(index < sizeof...(TArgs));
-    }
-    template<std::size_t N>
-    constexpr StateMachine(CompTimeStr<N> str) :
-            BaseStateMachine(this->getIndex(str))
-    {
-        static_assert(this->getIndex(str) < sizeof...(TArgs));
-    }
+    public:
+        consteval State(std::size_t index) :
+                g_index(index)
+        {
+            if (index >= sizeof...(TArgs))
+            {
+                throw std::out_of_range("StateMachine: state index out of range");
+            }
+        }
+        template<std::size_t N>
+        consteval State(char const (&str)[N]) :
+                g_index(asIndex(str))
+        {
+            if (this->g_index >= sizeof...(TArgs))
+            {
+                throw std::invalid_argument("StateMachine: unknown state name");
+            }
+        }
+
+        [[nodiscard]] constexpr std::size_t getIndex() const { return this->g_index; }
+
+    private:
+        std::size_t g_index;
+    };
+
+    constexpr StateMachine(State state) :
+            BaseStateMachine(state.getIndex())
+    {}
 
     [[nodiscard]] constexpr std::optional<std::size_t> getIndex(char const* str) const final
     {
-        auto const result = this->asIndex(str);
-        if (result >= sizeof...(TArgs))
+        std::string_view const strView{str};
+        std::size_t index = 0;
+        if (((std::string_view{TArgs.data} == strView || (++index, false)) || ...))
         {
-            return std::nullopt;
+            return index;
         }
-        return result;
+        return std::nullopt;
     }
     [[nodiscard]] constexpr std::optional<char const*> getString(std::size_t index) const final
     {
-        auto const result = this->asString(index);
+        auto const result = asString(index);
         if (result == nullptr)
         {
             return std::nullopt;
@@ -119,20 +145,20 @@ public:
     }
 
     template<std::size_t N>
-    consteval std::size_t asIndex(CompTimeStr<N> str) const
+    [[nodiscard]] static consteval std::size_t asIndex(CompTimeStr<N> str)
     {
         std::size_t index = 0;
         (void) (((TArgs == str) || (++index, false)) || ...);
         return index;
     }
     template<std::size_t N>
-    consteval std::size_t asIndex(char const (&str)[N]) const
+    [[nodiscard]] static consteval std::size_t asIndex(char const (&str)[N])
     {
-        return this->asIndex(CompTimeStr<N>{str});
+        return asIndex(CompTimeStr<N>{str});
     }
 
     template<std::size_t Index>
-    consteval char const* asString() const
+    [[nodiscard]] static consteval char const* asString()
     {
         if constexpr (Index < sizeof...(TArgs))
         {
@@ -141,9 +167,10 @@ public:
         else
         {
             static_assert(Index < sizeof...(TArgs), "index out of range");
+            return nullptr;
         }
     }
-    constexpr char const* asString(std::size_t index) const
+    [[nodiscard]] static constexpr char const* asString(std::size_t index)
     {
         if (index < sizeof...(TArgs))
         {
@@ -185,3 +212,5 @@ private:
 };
 
 } // namespace fge
+
+#endif // _FGE_C_STATE_HPP_INCLUDED
