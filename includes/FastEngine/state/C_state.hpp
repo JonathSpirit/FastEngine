@@ -1,6 +1,7 @@
 #ifndef _FGE_C_STATE_HPP_INCLUDED
 #define _FGE_C_STATE_HPP_INCLUDED
 
+#include "FastEngine/C_callback.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <iostream>
@@ -70,23 +71,20 @@ template<std::size_t s1, std::size_t s2>
 class BaseStateMachine
 {
 protected:
-    constexpr BaseStateMachine(std::size_t index) :
-            _g_state(index)
-    {}
+    constexpr BaseStateMachine() = default;
     virtual ~BaseStateMachine() = default;
 
 public:
-    [[nodiscard]] constexpr std::size_t getState() const { return this->_g_state; }
+    [[nodiscard]] virtual constexpr std::size_t getState() const = 0;
     [[nodiscard]] constexpr std::optional<char const*> getStateString() const
     {
-        return this->getString(this->_g_state);
+        return this->getString(this->getState());
     }
 
-    [[nodiscard]] virtual constexpr std::optional<std::size_t> getIndex(char const* str) const = 0;
+    [[nodiscard]] virtual constexpr std::optional<std::size_t> getIndex(std::string_view str) const = 0;
     [[nodiscard]] virtual constexpr std::optional<char const*> getString(std::size_t index) const = 0;
-
-protected:
-    std::size_t _g_state;
+    virtual constexpr bool setIndex(std::size_t index) = 0;
+    virtual constexpr bool setString(std::string_view str) = 0;
 };
 
 template<CompTimeStr... TArgs>
@@ -121,14 +119,15 @@ public:
     };
 
     constexpr StateMachine(State state) :
-            BaseStateMachine(state.getIndex())
+            g_index(state.getIndex())
     {}
 
-    [[nodiscard]] constexpr std::optional<std::size_t> getIndex(char const* str) const final
+    [[nodiscard]] constexpr std::size_t getState() const final { return this->g_index; }
+
+    [[nodiscard]] constexpr std::optional<std::size_t> getIndex(std::string_view str) const final
     {
-        std::string_view const strView{str};
         std::size_t index = 0;
-        if (((std::string_view{TArgs.data} == strView || (++index, false)) || ...))
+        if (((std::string_view{TArgs.data} == str || (++index, false)) || ...))
         {
             return index;
         }
@@ -142,6 +141,25 @@ public:
             return std::nullopt;
         }
         return result;
+    }
+    constexpr bool setIndex(std::size_t index) final
+    {
+        if (index >= sizeof...(TArgs))
+        {
+            return false;
+        }
+        this->g_index = index;
+        return true;
+    }
+    constexpr bool setString(std::string_view str) final
+    {
+        std::size_t index = 0;
+        if (((std::string_view{TArgs.data} == str || (++index, false)) || ...))
+        {
+            this->g_index = index;
+            return true;
+        }
+        return false;
     }
 
     template<std::size_t N>
@@ -180,6 +198,8 @@ public:
     }
 
 private:
+    std::size_t g_index;
+
     template<std::size_t Index, CompTimeStr First, CompTimeStr... Rest>
     static consteval char const* stringAt()
     {
@@ -209,6 +229,71 @@ private:
             return nullptr;
         }
     }
+};
+
+class Stateful
+{
+public:
+    inline Stateful(BaseStateMachine& ownerStateMachine) noexcept :
+            g_stateMachine(&ownerStateMachine)
+    {}
+
+    inline Stateful(BaseStateMachine& ownerStateMachine, [[maybe_unused]] Stateful const& r) noexcept :
+            g_stateMachine(&ownerStateMachine)
+    {}
+    inline Stateful(BaseStateMachine& ownerStateMachine, [[maybe_unused]] Stateful&& r) noexcept :
+            g_stateMachine(&ownerStateMachine)
+    {}
+
+    inline Stateful([[maybe_unused]] Stateful const& r) noexcept = delete;
+    inline Stateful([[maybe_unused]] Stateful&& r) noexcept = delete;
+
+    inline Stateful& operator=([[maybe_unused]] Stateful const& r) noexcept { return *this; }
+    inline Stateful& operator=([[maybe_unused]] Stateful&& r) noexcept { return *this; }
+
+    [[nodiscard]] inline BaseStateMachine& getStateMachine() { return *this->g_stateMachine; }
+    [[nodiscard]] inline BaseStateMachine const& getStateMachine() const { return *this->g_stateMachine; }
+
+    inline bool switchTo(std::size_t newState, bool force = false)
+    {
+        if (newState == this->g_stateMachine->getState())
+        {
+            return true;
+        }
+
+        if (!this->onStateTransition(this->g_stateMachine->getState(), newState))
+        {
+            if (force)
+            {
+                auto const result = this->g_stateMachine->setIndex(newState);
+                if (result)
+                {
+                    this->_onStateChange.call(*this, newState);
+                }
+                return result;
+            }
+            return false;
+        }
+        auto const result = this->g_stateMachine->setIndex(newState);
+        if (result)
+        {
+            this->_onStateChange.call(*this, newState);
+        }
+        return result;
+    }
+
+    [[nodiscard]] inline std::size_t getCurrentState() const { return this->g_stateMachine->getState(); }
+
+    fge::CallbackHandler<Stateful const&, std::size_t> _onStateChange;
+
+protected:
+    virtual bool onStateTransition([[maybe_unused]] std::size_t oldState, [[maybe_unused]] std::size_t newState)
+    {
+        return true;
+    }
+
+private:
+    BaseStateMachine* g_stateMachine;
 };
 
 } // namespace fge

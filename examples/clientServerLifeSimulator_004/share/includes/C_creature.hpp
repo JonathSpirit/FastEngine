@@ -30,6 +30,7 @@
 #include "FastEngine/object/C_objRectangleShape.hpp"
 #include "FastEngine/object/C_objSprite.hpp"
 #include "FastEngine/object/C_objTextList.hpp"
+#include "FastEngine/state/C_state.hpp"
 #include <queue>
 
 namespace ls
@@ -129,6 +130,8 @@ private:
     fge::ObjRectangleShape g_rectBarHunger;
     fge::ObjRectangleShape g_rectBarThirst;
     fge::ObjRectangleShape g_rectBarLibido;
+
+    fge::StateMachine<"idle", "walking", "eating", "drinking", "loving"> g_stateMachine{"idle"};
 
     void refreshStats();
 
