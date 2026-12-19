@@ -74,7 +74,8 @@ fge::net::Packet const& operator>>(fge::net::Packet const& pck, CreatureData& da
            data._muscularMass >> data._bodyFat >> data._sightRadius;
 }
 
-Creature::Creature(fge::Vector2f const& pos)
+Creature::Creature(fge::Vector2f const& pos) :
+        fge::Stateful(this->g_stateMachine)
 {
     this->setPosition(pos);
 }

@@ -244,6 +244,7 @@ public:
     inline Stateful(BaseStateMachine& ownerStateMachine, [[maybe_unused]] Stateful&& r) noexcept :
             g_stateMachine(&ownerStateMachine)
     {}
+    inline virtual ~Stateful() = default;
 
     inline Stateful([[maybe_unused]] Stateful const& r) noexcept = delete;
     inline Stateful([[maybe_unused]] Stateful&& r) noexcept = delete;

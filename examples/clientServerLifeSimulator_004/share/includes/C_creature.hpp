@@ -86,12 +86,18 @@ struct Action
 fge::net::Packet& operator<<(fge::net::Packet& pck, CreatureData const& data);
 fge::net::Packet const& operator>>(fge::net::Packet const& pck, CreatureData& data);
 
-class Creature : public ls::CustomObject, public fge::Subscriber
+class Creature : public ls::CustomObject, public fge::Subscriber, public fge::Stateful
 {
 public:
-    Creature() = default;
+    inline Creature() :
+            fge::Stateful(this->g_stateMachine)
+    {}
     explicit Creature(fge::Vector2f const& pos);
     ~Creature() override = default;
+
+    inline Creature(Creature const& r) :
+            fge::Stateful(this->g_stateMachine, r)
+    {}
 
     void first(fge::Scene& scene) override;
     bool worldTick() override;
