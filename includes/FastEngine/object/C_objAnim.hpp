@@ -38,6 +38,7 @@ public:
     FGE_OBJ_DEFAULT_COPYMETHOD(fge::ObjAnimation)
 
     void setAnimation(fge::Animation const& animation);
+    void setAnimation(fge::Animation&& animation);
     void setTextureRect(fge::RectInt const& rectangle);
 
     void setColor(fge::Color const& color);
