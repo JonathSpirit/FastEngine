@@ -18,6 +18,7 @@
 #include "FastEngine/C_tagList.hpp"
 #include "FastEngine/manager/network_manager.hpp"
 #include "FastEngine/network/C_clientList.hpp"
+#include "FastEngine/state/C_state.hpp"
 
 namespace fge::net
 {
@@ -506,6 +507,75 @@ bool NetworkTypeTag::check() const
 }
 void NetworkTypeTag::forceCheck() {}
 void NetworkTypeTag::forceUncheck() {}
+
+///NetworkTypeStateful
+
+NetworkTypeStateful::NetworkTypeStateful(fge::Stateful* source) :
+        g_typeSource(source),
+        g_stateCopy(source->getCurrentState())
+{}
+
+void const* NetworkTypeStateful::getSource() const
+{
+    return this->g_typeSource;
+}
+
+bool NetworkTypeStateful::applyData(Packet const& pck)
+{
+    IndexType index;
+    if (!(pck >> index))
+    {
+        return false;
+    }
+
+    this->g_stateCopy = index;
+    this->g_typeSource->networkSwitchTo(index);
+
+    this->setLastUpdateTime();
+    this->clearWaitingUpdateFlag();
+    this->_onApplied.call();
+    return true;
+}
+void NetworkTypeStateful::packData(Packet& pck, Identity const& id)
+{
+    if (this->clearModificationFlag(id))
+    {
+        PackState(pck, *this->g_typeSource);
+    }
+}
+void NetworkTypeStateful::packData(Packet& pck)
+{
+    PackState(pck, *this->g_typeSource);
+}
+
+bool NetworkTypeStateful::check() const
+{
+    return this->g_typeSource->getCurrentState() != this->g_stateCopy || this->_g_force;
+}
+void NetworkTypeStateful::forceCheck()
+{
+    this->_g_force = true;
+}
+void NetworkTypeStateful::forceUncheck()
+{
+    this->_g_force = false;
+    this->g_stateCopy = this->g_typeSource->getCurrentState();
+}
+
+void NetworkTypeStateful::PackState(Packet& pck, fge::Stateful const& stateful)
+{
+    pck << static_cast<IndexType>(stateful.getCurrentState());
+}
+bool NetworkTypeStateful::UnpackState(Packet const& pck, fge::Stateful& stateful)
+{
+    IndexType index;
+    if (!(pck >> index))
+    {
+        return false;
+    }
+    stateful.networkSwitchTo(index);
+    return true;
+}
 
 ///NetworkTypeContainer
 

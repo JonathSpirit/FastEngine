@@ -74,8 +74,7 @@ fge::net::Packet const& operator>>(fge::net::Packet const& pck, CreatureData& da
            data._muscularMass >> data._bodyFat >> data._sightRadius;
 }
 
-Creature::Creature(fge::Vector2f const& pos) :
-        fge::Stateful(this->g_stateMachine)
+Creature::Creature(fge::Vector2f const& pos)
 {
     this->setPosition(pos);
 }
@@ -202,7 +201,7 @@ FGE_OBJ_UPDATE_BODY(Creature)
 
     switch (this->g_stateMachine)
     {
-    case this->g_stateMachine["idle"]:
+    case States::asIndex("idle"):
         this->g_timeRandomMove += deltaTime;
 
         if (this->g_timeRandomMove >= std::chrono::milliseconds{2000})
@@ -217,7 +216,7 @@ FGE_OBJ_UPDATE_BODY(Creature)
             {
                 this->g_actionQueue.push({Action::Types::ACTION_EAT, object->getSid()});
                 this->setTargetPos(object->getObject()->getPosition());
-                this->g_stateMachine.setString("eating");
+                this->switchTo(States::asIndex("eating"));
                 break;
             }
         }
@@ -227,7 +226,7 @@ FGE_OBJ_UPDATE_BODY(Creature)
             {
                 this->g_actionQueue.push({Action::Types::ACTION_DRINK, object->getSid()});
                 this->setTargetPos(object->getObject()->getPosition());
-                this->g_stateMachine.setString("drinking");
+                this->switchTo(States::asIndex("drinking"));
                 break;
             }
         }
@@ -258,7 +257,7 @@ FGE_OBJ_UPDATE_BODY(Creature)
                                 { //Opposite gender
                                     this->g_actionQueue.push({Action::Types::ACTION_MAKEBABY, obj->getSid()});
                                     this->setTargetPos(creature->getPosition());
-                                    this->g_stateMachine.setString("loving");
+                                    this->switchTo(States::asIndex("loving"));
                                     break;
                                 }
                             }
@@ -268,20 +267,20 @@ FGE_OBJ_UPDATE_BODY(Creature)
             }
         }
         break;
-    case this->g_stateMachine["walking"]:
+    case States::asIndex("walking"):
         if (finishMoving)
         {
-            this->g_stateMachine.setString("idle");
+            this->switchTo(States::asIndex("idle"));
         }
         break;
-    case this->g_stateMachine["eating"]:
+    case States::asIndex("eating"):
     {
         auto targetObject = scene.getObject(this->g_actionQueue.front()._target);
 
         if (!targetObject)
         {
             this->g_actionQueue.pop();
-            this->g_stateMachine.setString("idle");
+            this->switchTo(States::asIndex("idle"));
             break;
         }
 
@@ -302,17 +301,17 @@ FGE_OBJ_UPDATE_BODY(Creature)
         this->_data._hunger = std::clamp(this->_data._hunger - nutrition, 0, 100);
         scene.delObject(targetObject->getSid());
         this->g_actionQueue.pop();
-        this->g_stateMachine.setString("idle");
+        this->switchTo(States::asIndex("idle"));
         break;
     }
-    case this->g_stateMachine["drinking"]:
+    case States::asIndex("drinking"):
     {
         auto targetObject = scene.getObject(this->g_actionQueue.front()._target);
 
         if (!targetObject)
         {
             this->g_actionQueue.pop();
-            this->g_stateMachine.setString("idle");
+            this->switchTo(States::asIndex("idle"));
             break;
         }
 
@@ -333,17 +332,17 @@ FGE_OBJ_UPDATE_BODY(Creature)
         this->_data._thirst = std::clamp(this->_data._thirst - nutrition, 0, 100);
         scene.delObject(targetObject->getSid());
         this->g_actionQueue.pop();
-        this->g_stateMachine.setString("idle");
+        this->switchTo(States::asIndex("idle"));
         break;
     }
-    case this->g_stateMachine["loving"]:
+    case States::asIndex("loving"):
     {
         auto targetObject = scene.getObject(this->g_actionQueue.front()._target);
 
         if (!targetObject)
         {
             this->g_actionQueue.pop();
-            this->g_stateMachine.setString("idle");
+            this->switchTo(States::asIndex("idle"));
             break;
         }
 
@@ -365,7 +364,7 @@ FGE_OBJ_UPDATE_BODY(Creature)
         if (creature->_data._pregnant || this->_data._pregnant)
         {
             this->g_actionQueue.pop();
-            this->g_stateMachine.setString("idle");
+            this->switchTo(States::asIndex("idle"));
             break;
         }
 
@@ -380,7 +379,7 @@ FGE_OBJ_UPDATE_BODY(Creature)
         this->g_timePregnant = std::chrono::milliseconds::zero();
 
         this->g_actionQueue.pop();
-        this->g_stateMachine.setString("idle");
+        this->switchTo(States::asIndex("idle"));
         break;
     }
     }
@@ -441,6 +440,8 @@ void Creature::networkRegister()
     }, this);
 
     this->_data.networkRegister(this->_netList, this, &Creature::refreshStats);
+
+    this->_netList.push<fge::net::NetworkTypeStateful>(this);
 }
 
 void Creature::save(nlohmann::json& jsonObject)
@@ -455,11 +456,13 @@ void Creature::pack(fge::net::Packet& pck)
 {
     fge::Object::pack(pck);
     pck << this->_data;
+    fge::net::NetworkTypeStateful::PackState(pck, *this);
 }
 void Creature::unpack(fge::net::Packet const& pck)
 {
     fge::Object::unpack(pck);
     pck >> this->_data;
+    fge::net::NetworkTypeStateful::UnpackState(pck, *this);
     this->refreshStats();
 }
 

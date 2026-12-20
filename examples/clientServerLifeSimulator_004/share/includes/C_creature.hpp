@@ -87,15 +87,14 @@ fge::net::Packet const& operator>>(fge::net::Packet const& pck, CreatureData& da
 class Creature : public ls::CustomObject, public fge::Subscriber, public fge::Stateful
 {
 public:
-    inline Creature() :
-            fge::Stateful(this->g_stateMachine)
-    {}
+    using States = fge::MainStateMachine<"idle", "walking", "eating", "drinking", "loving">;
+
+    Creature() = default;
     explicit Creature(fge::Vector2f const& pos);
     ~Creature() override = default;
 
-    inline Creature(Creature const& r) :
-            fge::Stateful(this->g_stateMachine, r)
-    {}
+    [[nodiscard]] fge::BaseStateMachine& getStateMachine() override { return this->g_stateMachine; }
+    [[nodiscard]] fge::BaseStateMachine const& getStateMachine() const override { return this->g_stateMachine; }
 
     [[nodiscard]] fge::ObjectDataShared findFirstWithSight(fge::Scene& scene, std::string_view className) const;
 
@@ -124,7 +123,7 @@ private:
     fge::ObjRectangleShape g_rectBarThirst;
     fge::ObjRectangleShape g_rectBarLibido;
 
-    fge::StateMachine<"idle", "walking", "eating", "drinking", "loving"> g_stateMachine{"idle"};
+    States g_stateMachine{"idle"};
 
     void refreshStats();
 
