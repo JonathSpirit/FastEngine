@@ -124,6 +124,8 @@ public:
 
     [[nodiscard]] constexpr std::size_t getState() const final { return this->g_index; }
 
+    [[nodiscard]] constexpr operator std::size_t() const { return this->g_index; }
+
     [[nodiscard]] constexpr std::optional<std::size_t> getIndex(std::string_view str) const final
     {
         std::size_t index = 0;
@@ -160,6 +162,17 @@ public:
             return true;
         }
         return false;
+    }
+
+    template<std::size_t N>
+    [[nodiscard]] consteval std::size_t operator[](CompTimeStr<N> str)
+    {
+        return this->asIndex(str);
+    }
+    template<std::size_t N>
+    [[nodiscard]] consteval std::size_t operator[](char const (&str)[N])
+    {
+        return this->asIndex(CompTimeStr<N>{str});
     }
 
     template<std::size_t N>
