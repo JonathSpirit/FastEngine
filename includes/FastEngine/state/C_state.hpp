@@ -4,6 +4,7 @@
 #include "FastEngine/C_callback.hpp"
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <iostream>
 #include <optional>
 #include <stdexcept>
@@ -68,6 +69,8 @@ template<std::size_t s1, std::size_t s2>
     return CompTimeStr<s2>(str) == fs;
 }
 
+class Stateful;
+
 class BaseStateMachine
 {
 protected:
@@ -83,12 +86,34 @@ public:
 
     [[nodiscard]] virtual constexpr std::optional<std::size_t> getIndex(std::string_view str) const = 0;
     [[nodiscard]] virtual constexpr std::optional<char const*> getString(std::size_t index) const = 0;
+
+protected:
     virtual constexpr bool setIndex(std::size_t index) = 0;
     virtual constexpr bool setString(std::string_view str) = 0;
+
+    friend class Stateful;
 };
 
-template<CompTimeStr... TArgs>
-class StateMachine : public BaseStateMachine
+/**
+ * \brief Interface of a state machine that can be freely modified
+ */
+class BaseMutableStateMachine : public BaseStateMachine
+{
+protected:
+    constexpr BaseMutableStateMachine() = default;
+
+public:
+    using BaseStateMachine::setIndex;
+    using BaseStateMachine::setString;
+};
+
+/**
+ * \brief Common implementation of StateMachine and MainStateMachine
+ *
+ * \tparam TBase BaseMutableStateMachine (setters are public) or BaseStateMachine (setters are protected)
+ */
+template<class TBase, CompTimeStr... TArgs>
+class BasicStateMachine : public TBase
 {
 public:
     class State
@@ -105,12 +130,7 @@ public:
         template<std::size_t N>
         consteval State(char const (&str)[N]) :
                 g_index(asIndex(str))
-        {
-            if (this->g_index >= sizeof...(TArgs))
-            {
-                throw std::invalid_argument("StateMachine: unknown state name");
-            }
-        }
+        {}
 
         [[nodiscard]] constexpr std::size_t getIndex() const { return this->g_index; }
 
@@ -118,7 +138,11 @@ public:
         std::size_t g_index;
     };
 
-    constexpr StateMachine(State state) :
+    static_assert(sizeof...(TArgs) > 0, "StateMachine: at least one state is required");
+    static_assert(sizeof...(TArgs) <= std::numeric_limits<uint16_t>::max(),
+                  "StateMachine: too many states (index is sent as uint16_t)");
+
+    explicit constexpr BasicStateMachine(State state) :
             g_index(state.getIndex())
     {}
 
@@ -144,6 +168,8 @@ public:
         }
         return result;
     }
+
+protected:
     constexpr bool setIndex(std::size_t index) final
     {
         if (index >= sizeof...(TArgs))
@@ -164,22 +190,15 @@ public:
         return false;
     }
 
-    template<std::size_t N>
-    [[nodiscard]] consteval std::size_t operator[](CompTimeStr<N> str)
-    {
-        return this->asIndex(str);
-    }
-    template<std::size_t N>
-    [[nodiscard]] consteval std::size_t operator[](char const (&str)[N])
-    {
-        return this->asIndex(CompTimeStr<N>{str});
-    }
-
+public:
     template<std::size_t N>
     [[nodiscard]] static consteval std::size_t asIndex(CompTimeStr<N> str)
     {
         std::size_t index = 0;
-        (void) (((TArgs == str) || (++index, false)) || ...);
+        if (!((TArgs == str || (++index, false)) || ...))
+        {
+            throw std::invalid_argument("StateMachine: unknown state name");
+        }
         return index;
     }
     template<std::size_t N>
@@ -244,70 +263,114 @@ private:
     }
 };
 
+/**
+ * \brief A StateMachine whose state can only be changed through a Stateful
+ *
+ * Use it as the main state machine of a Stateful object, setIndex()/setString() are not accessible
+ * so every state change goes through Stateful::switchTo() and its callbacks.
+ */
+template<CompTimeStr... TArgs>
+class StateMachine : public BasicStateMachine<BaseMutableStateMachine, TArgs...>
+{
+public:
+    using BasicStateMachine<BaseMutableStateMachine, TArgs...>::BasicStateMachine;
+    using BasicStateMachine<BaseMutableStateMachine, TArgs...>::setIndex;
+    using BasicStateMachine<BaseMutableStateMachine, TArgs...>::setString;
+};
+
+template<CompTimeStr... TArgs>
+class MainStateMachine final : public BasicStateMachine<BaseStateMachine, TArgs...>
+{
+public:
+    using BasicStateMachine<BaseStateMachine, TArgs...>::BasicStateMachine;
+};
+
+namespace net
+{
+class NetworkTypeStateful;
+} // namespace net
+
 class Stateful
 {
 public:
-    inline Stateful(BaseStateMachine& ownerStateMachine) noexcept :
-            g_stateMachine(&ownerStateMachine)
-    {}
+    Stateful() = default;
+    Stateful([[maybe_unused]] Stateful const& r) noexcept {}
+    Stateful([[maybe_unused]] Stateful&& r) noexcept {}
+    virtual ~Stateful() = default;
 
-    inline Stateful(BaseStateMachine& ownerStateMachine, [[maybe_unused]] Stateful const& r) noexcept :
-            g_stateMachine(&ownerStateMachine)
-    {}
-    inline Stateful(BaseStateMachine& ownerStateMachine, [[maybe_unused]] Stateful&& r) noexcept :
-            g_stateMachine(&ownerStateMachine)
-    {}
-    inline virtual ~Stateful() = default;
+    Stateful& operator=([[maybe_unused]] Stateful const& r) noexcept { return *this; }
+    Stateful& operator=([[maybe_unused]] Stateful&& r) noexcept { return *this; }
 
-    inline Stateful([[maybe_unused]] Stateful const& r) noexcept = delete;
-    inline Stateful([[maybe_unused]] Stateful&& r) noexcept = delete;
-
-    inline Stateful& operator=([[maybe_unused]] Stateful const& r) noexcept { return *this; }
-    inline Stateful& operator=([[maybe_unused]] Stateful&& r) noexcept { return *this; }
-
-    [[nodiscard]] inline BaseStateMachine& getStateMachine() { return *this->g_stateMachine; }
-    [[nodiscard]] inline BaseStateMachine const& getStateMachine() const { return *this->g_stateMachine; }
+    [[nodiscard]] virtual BaseStateMachine& getStateMachine() = 0;
+    [[nodiscard]] virtual BaseStateMachine const& getStateMachine() const = 0;
 
     inline bool switchTo(std::size_t newState, bool force = false)
     {
-        if (newState == this->g_stateMachine->getState())
+        auto const oldState = this->getStateMachine().getState();
+        if (newState == oldState)
         {
             return true;
         }
 
-        if (!this->onStateTransition(this->g_stateMachine->getState(), newState))
+        if (!this->onStateTransition(oldState, newState) && !force)
         {
-            if (force)
-            {
-                auto const result = this->g_stateMachine->setIndex(newState);
-                if (result)
-                {
-                    this->_onStateChange.call(*this, newState);
-                }
-                return result;
-            }
             return false;
         }
-        auto const result = this->g_stateMachine->setIndex(newState);
-        if (result)
+
+        if (!this->getStateMachine().setIndex(newState))
         {
-            this->_onStateChange.call(*this, newState);
+            return false;
         }
-        return result;
+
+        this->_onStateChange.call(*this, oldState, newState);
+        return true;
     }
 
-    [[nodiscard]] inline std::size_t getCurrentState() const { return this->g_stateMachine->getState(); }
+    [[nodiscard]] inline std::size_t getCurrentState() const { return this->getStateMachine().getState(); }
 
-    fge::CallbackHandler<Stateful const&, std::size_t> _onStateChange;
+    fge::CallbackHandler<Stateful const&, std::size_t, std::size_t> _onStateChange;
+    fge::CallbackHandler<Stateful const&, std::size_t, std::size_t> _onNetworkStateChange;
 
 protected:
     virtual bool onStateTransition([[maybe_unused]] std::size_t oldState, [[maybe_unused]] std::size_t newState)
     {
         return true;
     }
+    /**
+     * \brief Called before applying a state received from the network
+     *
+     * \warning Refusing the state will desynchronize this object until the next state change
+     */
+    virtual bool onNetworkStateTransition([[maybe_unused]] std::size_t oldState, [[maybe_unused]] std::size_t newState)
+    {
+        return true;
+    }
 
 private:
-    BaseStateMachine* g_stateMachine;
+    //Only called by fge::net::NetworkTypeStateful
+    bool networkSwitchTo(std::size_t newState)
+    {
+        auto const oldState = this->getStateMachine().getState();
+        if (newState == oldState)
+        {
+            return true;
+        }
+
+        if (!this->onNetworkStateTransition(oldState, newState))
+        {
+            return false;
+        }
+
+        if (!this->getStateMachine().setIndex(newState))
+        {
+            return false;
+        }
+
+        this->_onNetworkStateChange.call(*this, oldState, newState);
+        return true;
+    }
+
+    friend class fge::net::NetworkTypeStateful;
 };
 
 } // namespace fge
