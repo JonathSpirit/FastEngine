@@ -19,16 +19,14 @@
 
 #include "C_customObject.hpp"
 #include "FastEngine/C_clock.hpp"
-#include "FastEngine/accessor/C_animation.hpp"
 #include "FastEngine/accessor/C_font.hpp"
 #ifndef FGE_DEF_SERVER
     #include "FastEngine/accessor/C_audio.hpp"
 #endif // FGE_DEF_SERVER
-#include "FastEngine/manager/texture_manager.hpp"
 #include "FastEngine/network/C_packet.hpp"
+#include "FastEngine/object/C_objAnim.hpp"
 #include "FastEngine/object/C_objCircleShape.hpp"
 #include "FastEngine/object/C_objRectangleShape.hpp"
-#include "FastEngine/object/C_objSprite.hpp"
 #include "FastEngine/object/C_objTextList.hpp"
 #include "FastEngine/state/C_state.hpp"
 #include <queue>
@@ -99,6 +97,8 @@ public:
             fge::Stateful(this->g_stateMachine, r)
     {}
 
+    [[nodiscard]] fge::ObjectDataShared findFirstWithSight(fge::Scene& scene, std::string_view className) const;
+
     void first(fge::Scene& scene) override;
     bool worldTick() override;
     FGE_OBJ_UPDATE_DECLARE
@@ -115,19 +115,6 @@ public:
 
     fge::Font _font;
 
-#ifndef FGE_DEF_SERVER
-    fge::Clock _speakClock;
-    fge::Audio _speakSound;
-    std::chrono::milliseconds _speakDelay;
-
-    fge::Animation _anim;
-#endif // FGE_DEF_SERVER
-
-    fge::Duration _timeAnimation{0};
-    fge::Duration _timeRandomMove{0};
-    fge::Duration _timePregnant{0};
-    std::queue<Action> _actionQueue;
-
     CreatureData _data;
 
 private:
@@ -141,8 +128,16 @@ private:
 
     void refreshStats();
 
-    mutable fge::ObjSprite g_spriteCreature;
-    fge::texture::TextureManager::DataBlockPointer g_animTexture;
+    fge::Duration g_timeRandomMove{0};
+    fge::Duration g_timePregnant{0};
+    std::queue<Action> g_actionQueue;
+
+#ifndef FGE_DEF_SERVER
+    fge::ObjAnimation g_animCreature;
+    fge::Clock g_speakClock;
+    fge::Audio g_speakSound;
+    fge::Duration g_speakDelay;
+#endif
 
     fge::ObjCircleShape g_circleSight;
 
