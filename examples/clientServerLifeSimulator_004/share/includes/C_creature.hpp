@@ -112,10 +112,6 @@ public:
     char const* getClassName() const override;
     char const* getReadableClassName() const override;
 
-    fge::Font _font;
-
-    CreatureData _data;
-
 private:
     fge::ObjRectangleShape g_rectInfoBox;
     fge::ObjRectangleShape g_rectBarLife;
@@ -126,6 +122,7 @@ private:
     States g_stateMachine{"idle"};
 
     void refreshStats();
+    CreatureData g_data;
 
     fge::Duration g_timeRandomMove{0};
     fge::Duration g_timePregnant{0};
@@ -141,6 +138,7 @@ private:
     fge::ObjCircleShape g_circleSight;
 
     fge::ObjText g_txtGender;
+    tiny_utf8::string g_text;
 };
 
 } // namespace ls
