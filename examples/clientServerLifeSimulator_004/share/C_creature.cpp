@@ -100,14 +100,14 @@ void Creature::first([[maybe_unused]] fge::Scene& scene)
 {
 #ifndef FGE_DEF_SERVER
     //creature
-    auto animation = fge::Animation("ugandan");
+    auto animation = fge::Animation("creature");
     animation.setGroup("speak");
     animation.setLoop(true);
     this->g_animCreature.setAnimation(std::move(animation));
     this->g_animCreature.setTickDuration(std::chrono::milliseconds{1});
     this->g_animCreature.setOrigin({24, 19});
 
-    this->g_speakSound = "ugandan1";
+    this->g_speakSound = "creature1";
     this->g_speakDelay = std::chrono::milliseconds(fge::_random.range<int>(6000, 20000));
 #endif // FGE_DEF_SERVER
 
@@ -391,7 +391,7 @@ FGE_OBJ_UPDATE_BODY(Creature)
     {
         this->g_speakClock.restart();
         this->g_speakDelay = std::chrono::milliseconds(fge::_random.range(6000, 50000));
-        this->g_speakSound = "ugandan" + fge::string::ToStr(fge::_random.range(1, 2));
+        this->g_speakSound = "creature" + fge::string::ToStr(fge::_random.range(1, 2));
 
         this->g_speakSound.playAudio();
     }
