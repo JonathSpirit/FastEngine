@@ -126,7 +126,7 @@ public:
         objWindow->_onGuiMouseWheelScrolled.addLambda([objSlider, objWindow]([[maybe_unused]] fge::Event const& evt,
                                                                              SDL_MouseWheelEvent const& arg,
                                                                              fge::GuiElementContext& context) {
-            if (context._prioritizedElement == objWindow)
+            if (context.getPrioritizedElement() == objWindow)
             {
                 //The _onGuiMouseWheelScrolled on a window is always called even if another element is prioritized
                 //So we need to check if the window is the prioritized element. (happens on recursive gui element)
@@ -156,7 +156,7 @@ public:
                 newWindow->_onGuiMouseWheelScrolled.addLambda(
                         [newSlider, newWindow]([[maybe_unused]] fge::Event const& evt, SDL_MouseWheelEvent const& arg,
                                                fge::GuiElementContext& context) {
-                    if (context._prioritizedElement == newWindow)
+                    if (context.getPrioritizedElement() == newWindow)
                     {
                         //The _onGuiMouseWheelScrolled on a window is always called even if another element is prioritized
                         //So we need to check if the window is the prioritized element. (happens on recursive gui element)

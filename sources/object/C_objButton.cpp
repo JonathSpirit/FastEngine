@@ -252,19 +252,19 @@ void ObjButton::onGuiVerify([[maybe_unused]] fge::Event const& evt,
                             [[maybe_unused]] SDL_EventType evtType,
                             fge::GuiElementContext& context)
 {
-    if (this->verifyPriority(context._prioritizedElement))
+    if (context.verifyPriority(this))
     {
         auto transform = this->getParentsTransform() * this->getTransform();
 
         auto scrollRect = transform * this->getLocalBounds();
 
-        auto const& view = this->requestView(context._handler->getRenderTarget(), this->_myObjectData);
-        fge::Vector2f mousePosition =
-                context._handler->getRenderTarget().mapFramebufferCoordsToWorldSpace(context._mousePosition, view);
+        auto const& view = this->requestView(context.getHandler().getRenderTarget(), this->_myObjectData);
+        fge::Vector2f mousePosition = context.getHandler().getRenderTarget().mapFramebufferCoordsToWorldSpace(
+                context.getMousePosition(), view);
 
         if (scrollRect.contains(mousePosition))
         {
-            context._prioritizedElement = this;
+            context.setPrioritizedElement(this);
         }
         else
         {

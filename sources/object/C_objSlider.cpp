@@ -181,9 +181,8 @@ void ObjSlider::onGuiMouseButtonPressed([[maybe_unused]] fge::Event const& evt,
         return;
     }
 
-    auto mousePosition = context._handler->getRenderTarget().mapFramebufferCoordsToWorldSpace(
-            {context._mousePosition.x, context._mousePosition.y},
-            *this->_myObjectData.lock()->getScene()->getRelatedView());
+    auto mousePosition = context.getHandler().getRenderTarget().mapFramebufferCoordsToWorldSpace(
+            context.getMousePosition(), *this->_myObjectData.lock()->getScene()->getRelatedView());
 
     auto transform = this->getParentsTransform() * this->getTransform();
     auto scrollRect = transform * this->g_scrollRect.getGlobalBounds();
@@ -253,19 +252,19 @@ void ObjSlider::onGuiVerify([[maybe_unused]] fge::Event const& evt,
         return;
     }
 
-    if (this->verifyPriority(context._prioritizedElement))
+    if (context.verifyPriority(this))
     {
         auto transform = this->getParentsTransform() * this->getTransform();
 
         auto scrollRect = transform * this->g_scrollBaseRect.getGlobalBounds();
 
-        auto const& view = this->requestView(context._handler->getRenderTarget(), this->_myObjectData);
-        fge::Vector2f mousePosition =
-                context._handler->getRenderTarget().mapFramebufferCoordsToWorldSpace(context._mousePosition, view);
+        auto const& view = this->requestView(context.getHandler().getRenderTarget(), this->_myObjectData);
+        fge::Vector2f mousePosition = context.getHandler().getRenderTarget().mapFramebufferCoordsToWorldSpace(
+                context.getMousePosition(), view);
 
         if (scrollRect.contains(mousePosition))
         {
-            context._prioritizedElement = this;
+            context.setPrioritizedElement(this);
         }
     }
 }

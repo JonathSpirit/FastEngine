@@ -313,41 +313,37 @@ fge::ObjWindow* ObjWindow::getWindowObjectFromScene(fge::Scene* scene)
 
 void ObjWindow::onGuiVerify(fge::Event const& evt, SDL_EventType evtType, fge::GuiElementContext& context)
 {
-    if (context._recursive)
+    if (context.isRecursive())
     {
-        fge::GuiElementContext context2{};
-        context2._mouseGuiPosition = context._mouseGuiPosition;
-        context2._mousePosition = context._mousePosition;
-        context2._handler = &this->_windowHandler;
-        context2._keepAliveObject = context._keepAliveObject;
+        fge::GuiElementContext context2{&context.getHandler(), context};
 
-        context._keepAliveObject->push_back(this->_myObjectData.lock());
+        context.keepAlive(this->_myObjectData.lock());
 
         this->_windowHandler._onGuiVerify.call(evt, evtType, context2);
 
-        if (context2._prioritizedElement != nullptr)
+        if (context2.getPrioritizedElement() != nullptr)
         {
-            if (context2._prioritizedElement->isRecursive())
+            if (context2.getPrioritizedElement()->isRecursive())
             {
-                context2._recursive = true;
-                context2._prioritizedElement->onGuiVerify(evt, evtType, context2);
+                context2.setRecursivity(true);
+                context2.getPrioritizedElement()->onGuiVerify(evt, evtType, context2);
             }
         }
 
-        context._prioritizedElement = context2._prioritizedElement;
-        context._index = context2._index;
+        context.setPrioritizedElement(context2.getPrioritizedElement());
+        context.setIndex(context2.getIndex());
     }
     else
     {
-        if (this->verifyPriority(context._prioritizedElement))
+        if (context.verifyPriority(this))
         {
             fge::RectFloat const rect{{0.0f, 0.0f}, {this->g_size.x, this->g_size.y}};
 
             auto transform = this->getParentsTransform() * this->getTransform();
 
-            if ((transform * rect).contains(context._mouseGuiPosition))
+            if ((transform * rect).contains(context.getMouseGuiPosition()))
             {
-                context._prioritizedElement = this;
+                context.setPrioritizedElement(this);
             }
         }
     }
@@ -368,10 +364,10 @@ void ObjWindow::onGuiMouseButtonPressed([[maybe_unused]] fge::Event const& evt,
         if (this->g_showCloseButton)
         {
             fge::RectFloat const closeRectangle{transform * this->g_windowCloseRect};
-            if (closeRectangle.contains(context._mouseGuiPosition))
+            if (closeRectangle.contains(context.getMouseGuiPosition()))
             {
                 this->_onWindowClose.call(*this);
-                context._keepAliveObject->push_back(this->_myObjectData.lock());
+                context.keepAlive(this->_myObjectData.lock());
                 myObjectData->getScene()->delObject(myObjectData->getSid());
                 return;
             }
@@ -380,10 +376,10 @@ void ObjWindow::onGuiMouseButtonPressed([[maybe_unused]] fge::Event const& evt,
         if (this->g_makeMovable)
         {
             fge::RectFloat const moveRectangle{transform * this->g_windowMoveRect};
-            if (moveRectangle.contains(context._mouseGuiPosition))
+            if (moveRectangle.contains(context.getMouseGuiPosition()))
             {
                 this->g_movingWindowFlag = true;
-                this->g_mouseClickLastPosition = this->getPosition() - context._mouseGuiPosition;
+                this->g_mouseClickLastPosition = this->getPosition() - context.getMouseGuiPosition();
                 fge::SetSystemCursor(SDL_SYSTEM_CURSOR_MOVE);
                 return;
             }
@@ -392,10 +388,10 @@ void ObjWindow::onGuiMouseButtonPressed([[maybe_unused]] fge::Event const& evt,
         if (this->g_makeResizable)
         {
             fge::RectFloat const resizeRectangle{transform * this->g_windowResizeRect};
-            if (resizeRectangle.contains(context._mouseGuiPosition))
+            if (resizeRectangle.contains(context.getMouseGuiPosition()))
             {
                 this->g_resizeWindowFlag = true;
-                this->g_mouseClickLastPosition = context._mouseGuiPosition;
+                this->g_mouseClickLastPosition = context.getMouseGuiPosition();
                 this->g_mouseClickLastSize = this->g_size;
                 fge::SetSystemCursor(SDL_SYSTEM_CURSOR_NWSE_RESIZE);
                 return;

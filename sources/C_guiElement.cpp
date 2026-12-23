@@ -23,6 +23,58 @@ namespace fge
 fge::CallbackHandler<fge::Vector2f const&> GuiElement::_onGlobalGuiScaleChange;
 fge::Vector2f GuiElement::_GlobalGuiScale{1.0f, 1.0f};
 
+GuiElementContext::GuiElementContext(fge::GuiElementHandler& handler) :
+        g_handler(&handler),
+        g_keepAliveObject(&handler.getKeepAliveObjects())
+{}
+GuiElementContext::GuiElementContext(fge::GuiElementHandler* handler, GuiElementContext const& r) :
+        g_mouseGuiPosition(r.g_mouseGuiPosition),
+        g_mousePosition(r.g_mousePosition),
+        g_handler(handler != nullptr ? handler : r.g_handler),
+        g_keepAliveObject(r.g_keepAliveObject != nullptr
+                                  ? r.g_keepAliveObject
+                                  : (handler != nullptr ? &handler->getKeepAliveObjects() : nullptr))
+{}
+
+bool GuiElementContext::verifyPriority(fge::GuiElement const* element) const
+{
+    if (element == nullptr)
+    { //Should not really happen
+        return false;
+    }
+    if (this->g_prioritizedElement == nullptr)
+    {
+        return true;
+    }
+    if (element->getPriority() > this->g_prioritizedElement->getPriority())
+    {
+        return true;
+    }
+    return false;
+}
+
+void GuiElementContext::keepAlive(fge::ObjectDataShared const& object) const
+{
+    if (this->g_keepAliveObject && object)
+    {
+        this->g_keepAliveObject->push_back(object);
+    }
+}
+void GuiElementContext::keepAlive(fge::ObjectDataShared&& object) const
+{
+    if (this->g_keepAliveObject && object)
+    {
+        this->g_keepAliveObject->push_back(std::move(object));
+    }
+}
+void GuiElementContext::clearKeptAliveObjects() const
+{
+    if (this->g_keepAliveObject)
+    {
+        this->g_keepAliveObject->clear();
+    }
+}
+
 //GuiElementHandler
 
 void GuiElementHandler::setEventCallback()
@@ -40,119 +92,111 @@ void GuiElementHandler::setEventCallback()
 
 void GuiElementHandler::onMouseWheelScrolled(fge::Event const& evt, SDL_MouseWheelEvent const& arg)
 {
-    fge::GuiElementContext context{};
-    context._mousePosition = fge::Event::WindowCoordsToPixels(arg.windowID, {arg.mouse_x, arg.mouse_y});
-    context._mouseGuiPosition =
-            this->g_target->mapFramebufferCoordsToWorldSpace(context._mousePosition, this->g_target->getDefaultView());
-    context._handler = this;
-
-    std::vector<fge::ObjectDataShared> keepAliveObject;
-    context._keepAliveObject = &keepAliveObject;
+    fge::GuiElementContext context{*this};
+    context.setMousePosition(fge::Event::WindowCoordsToPixels(arg.windowID, {arg.mouse_x, arg.mouse_y}));
+    context.setMouseGuiPosition(this->g_target->mapFramebufferCoordsToWorldSpace(context.getMousePosition(),
+                                                                                 this->g_target->getDefaultView()));
 
     this->_onGuiVerify.call(evt, SDL_EVENT_MOUSE_WHEEL, context);
 
-    if (context._prioritizedElement != nullptr)
+    if (context.getPrioritizedElement() != nullptr)
     {
-        if (context._prioritizedElement->isRecursive())
+        if (context.getPrioritizedElement()->isRecursive())
         {
-            context._recursive = true;
-            auto* element = context._prioritizedElement;
-            context._prioritizedElement = nullptr;
+            context.setRecursivity(true);
+            auto* element = context.getPrioritizedElement();
+            context.setPrioritizedElement(nullptr);
             element->onGuiVerify(evt, SDL_EVENT_MOUSE_WHEEL, context);
-            if (context._prioritizedElement == nullptr)
+            if (context.getPrioritizedElement() == nullptr)
             {
-                context._prioritizedElement = element;
+                context.setPrioritizedElement(element);
             }
         }
-        context._prioritizedElement->_onGuiMouseWheelScrolled.call(evt, arg, context);
+        context.getPrioritizedElement()->_onGuiMouseWheelScrolled.call(evt, arg, context);
     }
+
+    context.clearKeptAliveObjects();
 }
 void GuiElementHandler::onMouseButtonPressed(fge::Event const& evt, SDL_MouseButtonEvent const& arg)
 {
-    fge::GuiElementContext context{};
-    context._mousePosition = fge::Event::WindowCoordsToPixels(arg.windowID, {arg.x, arg.y});
-    context._mouseGuiPosition =
-            this->g_target->mapFramebufferCoordsToWorldSpace(context._mousePosition, this->g_target->getDefaultView());
-    context._handler = this;
-
-    std::vector<fge::ObjectDataShared> keepAliveObject;
-    context._keepAliveObject = &keepAliveObject;
+    fge::GuiElementContext context{*this};
+    context.setMousePosition(fge::Event::WindowCoordsToPixels(arg.windowID, {arg.x, arg.y}));
+    context.setMouseGuiPosition(this->g_target->mapFramebufferCoordsToWorldSpace(context.getMousePosition(),
+                                                                                 this->g_target->getDefaultView()));
 
     this->_onGuiVerify.call(evt, SDL_EVENT_MOUSE_BUTTON_DOWN, context);
 
-    if (context._prioritizedElement != nullptr)
+    if (context.getPrioritizedElement() != nullptr)
     {
-        if (context._prioritizedElement->isRecursive())
+        if (context.getPrioritizedElement()->isRecursive())
         {
-            context._recursive = true;
-            auto* element = context._prioritizedElement;
-            context._prioritizedElement = nullptr;
+            context.setRecursivity(true);
+            auto* element = context.getPrioritizedElement();
+            context.setPrioritizedElement(nullptr);
             element->onGuiVerify(evt, SDL_EVENT_MOUSE_BUTTON_DOWN, context);
-            if (context._prioritizedElement == nullptr)
+            if (context.getPrioritizedElement() == nullptr)
             {
-                context._prioritizedElement = element;
+                context.setPrioritizedElement(element);
             }
         }
-        context._prioritizedElement->_onGuiMouseButtonPressed.call(evt, arg, context);
+        context.getPrioritizedElement()->_onGuiMouseButtonPressed.call(evt, arg, context);
     }
+
+    context.clearKeptAliveObjects();
 }
 void GuiElementHandler::onMouseButtonReleased(fge::Event const& evt, SDL_MouseButtonEvent const& arg)
 {
-    fge::GuiElementContext context{};
-    context._mousePosition = fge::Event::WindowCoordsToPixels(arg.windowID, {arg.x, arg.y});
-    context._mouseGuiPosition =
-            this->g_target->mapFramebufferCoordsToWorldSpace(context._mousePosition, this->g_target->getDefaultView());
-    context._handler = this;
-
-    std::vector<fge::ObjectDataShared> keepAliveObject;
-    context._keepAliveObject = &keepAliveObject;
+    fge::GuiElementContext context{*this};
+    context.setMousePosition(fge::Event::WindowCoordsToPixels(arg.windowID, {arg.x, arg.y}));
+    context.setMouseGuiPosition(this->g_target->mapFramebufferCoordsToWorldSpace(context.getMousePosition(),
+                                                                                 this->g_target->getDefaultView()));
 
     this->_onGuiVerify.call(evt, SDL_EVENT_MOUSE_BUTTON_UP, context);
 
-    if (context._prioritizedElement != nullptr)
+    if (context.getPrioritizedElement() != nullptr)
     {
-        if (context._prioritizedElement->isRecursive())
+        if (context.getPrioritizedElement()->isRecursive())
         {
-            context._recursive = true;
-            auto* element = context._prioritizedElement;
-            context._prioritizedElement = nullptr;
+            context.setRecursivity(true);
+            auto* element = context.getPrioritizedElement();
+            context.setPrioritizedElement(nullptr);
             element->onGuiVerify(evt, SDL_EVENT_MOUSE_BUTTON_UP, context);
-            if (context._prioritizedElement == nullptr)
+            if (context.getPrioritizedElement() == nullptr)
             {
-                context._prioritizedElement = element;
+                context.setPrioritizedElement(element);
             }
         }
-        context._prioritizedElement->_onGuiMouseButtonReleased.call(evt, arg, context);
+        context.getPrioritizedElement()->_onGuiMouseButtonReleased.call(evt, arg, context);
     }
+
+    context.clearKeptAliveObjects();
 }
 void GuiElementHandler::onMouseMoved(fge::Event const& evt, SDL_MouseMotionEvent const& arg)
 {
-    fge::GuiElementContext context{};
-    context._mousePosition = fge::Event::WindowCoordsToPixels(arg.windowID, {arg.x, arg.y});
-    context._mouseGuiPosition =
-            this->g_target->mapFramebufferCoordsToWorldSpace(context._mousePosition, this->g_target->getDefaultView());
-    context._handler = this;
-
-    std::vector<fge::ObjectDataShared> keepAliveObject;
-    context._keepAliveObject = &keepAliveObject;
+    fge::GuiElementContext context{*this};
+    context.setMousePosition(fge::Event::WindowCoordsToPixels(arg.windowID, {arg.x, arg.y}));
+    context.setMouseGuiPosition(this->g_target->mapFramebufferCoordsToWorldSpace(context.getMousePosition(),
+                                                                                 this->g_target->getDefaultView()));
 
     this->_onGuiVerify.call(evt, SDL_EVENT_MOUSE_MOTION, context);
 
-    if (context._prioritizedElement != nullptr)
+    if (context.getPrioritizedElement() != nullptr)
     {
-        if (context._prioritizedElement->isRecursive())
+        if (context.getPrioritizedElement()->isRecursive())
         {
-            context._recursive = true;
-            auto* element = context._prioritizedElement;
-            context._prioritizedElement = nullptr;
+            context.setRecursivity(true);
+            auto* element = context.getPrioritizedElement();
+            context.setPrioritizedElement(nullptr);
             element->onGuiVerify(evt, SDL_EVENT_MOUSE_MOTION, context);
-            if (context._prioritizedElement == nullptr)
+            if (context.getPrioritizedElement() == nullptr)
             {
-                context._prioritizedElement = element;
+                context.setPrioritizedElement(element);
             }
         }
-        context._prioritizedElement->_onGuiMouseMoved.call(evt, arg, context);
+        context.getPrioritizedElement()->_onGuiMouseMoved.call(evt, arg, context);
     }
+
+    context.clearKeptAliveObjects();
 }
 
 void GuiElementHandler::checkViewSize()
@@ -168,6 +212,15 @@ void GuiElementHandler::checkViewSize()
         this->_onGuiResized.call(*this, size);
         this->_lastSize = size;
     }
+}
+
+std::vector<fge::ObjectDataShared> const& GuiElementHandler::getKeepAliveObjects() const
+{
+    return this->g_keepAliveObjects;
+}
+std::vector<fge::ObjectDataShared>& GuiElementHandler::getKeepAliveObjects()
+{
+    return this->g_keepAliveObjects;
 }
 
 } // namespace fge

@@ -41,15 +41,65 @@ using ObjectDataWeak = std::weak_ptr<fge::ObjectData>;
 class GuiElement;
 class GuiElementHandler;
 
-struct GuiElementContext
+class FGE_API GuiElementContext
 {
-    fge::GuiElement* _prioritizedElement{nullptr};
-    bool _recursive{false};
-    std::size_t _index{0};
-    fge::Vector2f _mouseGuiPosition;
-    fge::Vector2i _mousePosition;
-    fge::GuiElementHandler* _handler{nullptr};
-    std::vector<fge::ObjectDataShared>* _keepAliveObject{nullptr};
+public:
+    GuiElementContext(fge::GuiElementHandler& handler);
+    /**
+     * \brief Copy from an existing context
+     *
+     * This method copy only :
+     * - mouseGuiPosition
+     * - mousePosition
+     * - handler only if handler is nullptr,
+     * - keepAliveObject from the context in priority, else the handler
+     *
+     * \param handler \b nullptr or a new handler
+     * \param r the existing context
+     */
+    GuiElementContext(fge::GuiElementHandler* handler, GuiElementContext const& r);
+    GuiElementContext(GuiElementContext&& r) noexcept = delete;
+    ~GuiElementContext() = default;
+
+    /**
+     * \brief Verify if the priority of the element is higher than the given element
+     *
+     * If the provided element is null, the function will assume that the element is the highest priority.
+     *
+     * \param element The element to compare with
+     * \return \b true if the priority of the element is higher than the given element, \b false otherwise
+     */
+    [[nodiscard]] bool verifyPriority(fge::GuiElement const* element) const;
+
+    inline void setPrioritizedElement(fge::GuiElement* element) { this->g_prioritizedElement = element; }
+    [[nodiscard]] inline fge::GuiElement* getPrioritizedElement() const { return this->g_prioritizedElement; }
+
+    inline void setRecursivity(bool state) { this->g_recursive = state; }
+    [[nodiscard]] inline bool isRecursive() const { return this->g_recursive; }
+
+    inline void setIndex(std::size_t index) { this->g_index = index; }
+    [[nodiscard]] inline std::size_t getIndex() const { return this->g_index; }
+
+    inline void setMouseGuiPosition(fge::Vector2f const& position) { this->g_mouseGuiPosition = position; }
+    inline void setMousePosition(fge::Vector2i const& position) { this->g_mousePosition = position; }
+    [[nodiscard]] inline fge::Vector2f getMouseGuiPosition() const { return this->g_mouseGuiPosition; }
+    [[nodiscard]] inline fge::Vector2i getMousePosition() const { return this->g_mousePosition; }
+
+    [[nodiscard]] inline fge::GuiElementHandler& getHandler() { return *this->g_handler; }
+    [[nodiscard]] inline fge::GuiElementHandler const& getHandler() const { return *this->g_handler; }
+
+    void keepAlive(fge::ObjectDataShared const& object) const;
+    void keepAlive(fge::ObjectDataShared&& object) const;
+    void clearKeptAliveObjects() const;
+
+private:
+    fge::GuiElement* g_prioritizedElement{nullptr};
+    bool g_recursive{false};
+    std::size_t g_index{0};
+    fge::Vector2f g_mouseGuiPosition;
+    fge::Vector2i g_mousePosition;
+    fge::GuiElementHandler* g_handler{nullptr};
+    std::vector<fge::ObjectDataShared>* g_keepAliveObject{nullptr};
 };
 
 struct DynamicSize
@@ -169,7 +219,7 @@ public:
      * \param element The element to compare with
      * \return \b true if the priority of the element is higher than the given element, \b false otherwise
      */
-    [[nodiscard]] bool verifyPriority(fge::GuiElement* element) const
+    /*[[nodiscard]] bool verifyPriority(fge::GuiElement* element) const
     {
         if (element == nullptr)
         {
@@ -180,7 +230,7 @@ public:
             return true;
         }
         return false;
-    }
+    }*/
 
     /**
      * \brief Function called to verify if the element is hovered by the mouse
@@ -229,7 +279,7 @@ public:
 /**
  * \class GuiElementHandler
  * \ingroup objectControl
- * \brief A class to handle highest priority selection of GUI elements
+ * \brief A class to handle the highest priority selection of GUI elements
  */
 class FGE_API GuiElementHandler : public fge::Subscriber
 {
@@ -256,6 +306,9 @@ public:
 
     void checkViewSize();
 
+    [[nodiscard]] std::vector<fge::ObjectDataShared> const& getKeepAliveObjects() const;
+    [[nodiscard]] std::vector<fge::ObjectDataShared>& getKeepAliveObjects();
+
     fge::CallbackHandler<fge::Event const&, SDL_EventType, fge::GuiElementContext&> _onGuiVerify;
     fge::CallbackHandler<fge::GuiElementHandler const&, fge::Vector2f const&> _onGuiResized;
     fge::Vector2f _lastSize{0.0f, 0.0f};
@@ -263,6 +316,7 @@ public:
 private:
     fge::Event* g_event{nullptr};
     fge::RenderTarget const* g_target{nullptr};
+    std::vector<fge::ObjectDataShared> g_keepAliveObjects;
 };
 
 /**
@@ -287,13 +341,13 @@ public:
                      [[maybe_unused]] SDL_EventType evtType,
                      fge::GuiElementContext& context) override
     {
-        if (this->verifyPriority(context._prioritizedElement))
+        if (context.verifyPriority(this))
         {
             fge::RectFloat rect{this->g_rect.getPosition(),
                                 {this->g_rect._width * this->_g_scale.x, this->g_rect._height * this->_g_scale.y}};
-            if (rect.contains(context._mouseGuiPosition))
+            if (rect.contains(context.getMouseGuiPosition()))
             {
-                context._prioritizedElement = this;
+                context.setPrioritizedElement(this);
             }
         }
     }
@@ -308,7 +362,7 @@ private:
 /**
  * \class GuiElementDefault
  * \ingroup objectControl
- * \brief A GUI element that does not any verification bounds of the mouse the mouse
+ * \brief A GUI element that does not have any verification bounds of the mouse
  */
 class GuiElementDefault : public fge::GuiElement
 {
@@ -323,9 +377,9 @@ public:
                      [[maybe_unused]] SDL_EventType evtType,
                      fge::GuiElementContext& context) override
     {
-        if (this->verifyPriority(context._prioritizedElement))
+        if (context.verifyPriority(this))
         {
-            context._prioritizedElement = this;
+            context.setPrioritizedElement(this);
         }
     }
 };
@@ -346,15 +400,15 @@ public:
 
     void onGuiVerify(fge::Event const& evt, SDL_EventType evtType, fge::GuiElementContext& context) override
     {
-        if (context._recursive)
+        if (context.isRecursive())
         {
             this->verifyRecursively(evt, evtType, context);
         }
         else
         {
-            if (this->verifyPriority(context._prioritizedElement))
+            if (context.verifyPriority(this))
             {
-                context._prioritizedElement = this;
+                context.setPrioritizedElement(this);
             }
         }
     }
@@ -364,29 +418,25 @@ public:
 protected:
     void verifyRecursively(fge::Event const& evt, SDL_EventType evtType, fge::GuiElementContext& context) const
     {
-        fge::GuiElementContext context2{};
-        context2._mouseGuiPosition = context._mouseGuiPosition;
-        context2._mousePosition = context._mousePosition;
-        context2._handler = context._handler;
-        context2._keepAliveObject = context._keepAliveObject;
+        fge::GuiElementContext context2{&context.getHandler(), context};
 
         for (std::size_t i = 0; i < this->_elements.getGatesSize(); ++i)
         {
-            context2._index = i;
+            context2.setIndex(i);
             this->_elements[i]->onGuiVerify(evt, evtType, context2);
         }
 
-        if (context2._prioritizedElement != nullptr)
+        if (context2.getPrioritizedElement() != nullptr)
         {
-            if (context2._prioritizedElement->isRecursive())
+            if (context2.getPrioritizedElement()->isRecursive())
             {
-                context2._recursive = true;
-                context2._prioritizedElement->onGuiVerify(evt, evtType, context2);
+                context2.setRecursivity(true);
+                context2.getPrioritizedElement()->onGuiVerify(evt, evtType, context2);
             }
         }
 
-        context._prioritizedElement = context2._prioritizedElement;
-        context._index = context2._index;
+        context.setPrioritizedElement(context2.getPrioritizedElement());
+        context.setIndex(context2.getIndex());
     }
 };
 
