@@ -115,12 +115,12 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char* argv[])
 
     //Animation
     fge::anim::gManager.initialize();
-    fge::anim::gManager.loadFromFile("ugandan", "resources/animations/ugandan_1/ugandan.json");
+    fge::anim::gManager.loadFromFile("creature", "resources/animations/creature_1/creature.json");
 
     //Audio
     fge::audio::gManager.initialize();
-    fge::audio::gManager.loadFromFile("ugandan1", "resources/audio/ugandan1.ogg");
-    fge::audio::gManager.loadFromFile("ugandan2", "resources/audio/ugandan2.ogg");
+    fge::audio::gManager.loadFromFile("creature1", "resources/audio/creature1.ogg");
+    fge::audio::gManager.loadFromFile("creature2", "resources/audio/creature2.ogg");
 
     //Timer
     fge::timer::Init();

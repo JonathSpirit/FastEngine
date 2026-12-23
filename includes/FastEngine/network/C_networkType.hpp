@@ -37,6 +37,7 @@ namespace fge
 
 class Scene;
 class TagList;
+class Stateful;
 
 namespace net
 {
@@ -340,6 +341,48 @@ public:
 private:
     fge::TagList* g_typeSource;
     std::string g_tag;
+};
+
+/**
+ * \class NetworkTypeStateful
+ * \ingroup network
+ * \brief The network type for the main state machine of a Stateful object
+ *
+ * Only the last state is synchronized. A received state is applied through
+ * Stateful::onNetworkStateTransition() and Stateful::_onNetworkStateChange (not the local callbacks).
+ */
+class FGE_API NetworkTypeStateful : public NetworkTypeBase
+{
+public:
+    using IndexType = uint16_t;
+
+    explicit NetworkTypeStateful(fge::Stateful* source);
+    ~NetworkTypeStateful() override = default;
+
+    void const* getSource() const override;
+
+    bool applyData(Packet const& pck) override;
+    void packData(Packet& pck, Identity const& id) override;
+    void packData(Packet& pck) override;
+
+    bool check() const override;
+    void forceCheck() override;
+    void forceUncheck() override;
+
+    /**
+     * \brief Pack the current state, useful in Object::pack() for the initial synchronization
+     */
+    static void PackState(Packet& pck, fge::Stateful const& stateful);
+    /**
+     * \brief Unpack and apply a state packed with PackState(), useful in Object::unpack()
+     *
+     * \return \b false if the packet could not be read
+     */
+    static bool UnpackState(Packet const& pck, fge::Stateful& stateful);
+
+private:
+    fge::Stateful* g_typeSource;
+    std::size_t g_stateCopy;
 };
 
 /**

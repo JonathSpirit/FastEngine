@@ -47,6 +47,11 @@ void ObjAnimation::setAnimation(fge::Animation const& animation)
     this->g_animation = animation;
     this->setTextureRect(this->g_animation.retrieveTextureRect());
 }
+void ObjAnimation::setAnimation(fge::Animation&& animation)
+{
+    this->g_animation = std::move(animation);
+    this->setTextureRect(this->g_animation.retrieveTextureRect());
+}
 void ObjAnimation::setTextureRect(fge::RectInt const& rectangle)
 {
     if (rectangle != this->g_textureRect)

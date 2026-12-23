@@ -79,27 +79,40 @@ Creature::Creature(fge::Vector2f const& pos)
     this->setPosition(pos);
 }
 
+fge::ObjectDataShared Creature::findFirstWithSight(fge::Scene& scene, std::string_view className) const
+{
+    fge::ObjectContainer objects;
+    if (scene.getAllObj_ByClass(className, objects) > 0)
+    {
+        for (auto& obj: objects)
+        {
+            float distance = fge::GetDistanceBetween(this->getPosition(), obj->getObject()->getPosition());
+            if (distance <= this->g_data._sightRadius)
+            {
+                return obj;
+            }
+        }
+    }
+    return nullptr;
+}
+
 void Creature::first([[maybe_unused]] fge::Scene& scene)
 {
-    this->g_animTexture.reset(new fge::texture::DataBlock);
-    this->g_animTexture->_valid = true;
-
 #ifndef FGE_DEF_SERVER
-    this->_anim = "ugandan";
-    this->_anim.setGroup("speak");
-    this->_anim.setLoop(true);
-    this->_drawMode = fge::Object::DrawModes::DRAW_ALWAYS_DRAWN;
+    //creature
+    auto animation = fge::Animation("creature");
+    animation.setGroup("speak");
+    animation.setLoop(true);
+    this->g_animCreature.setAnimation(std::move(animation));
+    this->g_animCreature.setTickDuration(std::chrono::milliseconds{1});
+    this->g_animCreature.setOrigin({24, 19});
 
-    this->_font = "default";
-    this->_speakSound = "ugandan1";
-    this->_speakDelay = std::chrono::milliseconds(fge::_random.range<int>(6000, 20000));
+    this->g_speakSound = "creature1";
+    this->g_speakDelay = std::chrono::milliseconds(fge::_random.range<int>(6000, 20000));
 #endif // FGE_DEF_SERVER
 
     this->setOrigin({24, 19});
     this->networkRegister();
-
-    //creature
-    this->g_spriteCreature.setOrigin({24, 19});
 
     //sightRadius
     this->g_circleSight.setOutlineThickness(1.0f);
@@ -107,7 +120,7 @@ void Creature::first([[maybe_unused]] fge::Scene& scene)
     this->g_circleSight.setFillColor(fge::Color::Transparent);
 
     //Gender
-    this->g_txtGender.setFont(this->_font);
+    this->g_txtGender.setFont("default");
     this->g_txtGender.setCharacterSize(12);
     this->g_txtGender.setPosition({-20, 30});
     this->g_txtGender.setOutlineThickness(1.0f);
@@ -137,33 +150,33 @@ void Creature::first([[maybe_unused]] fge::Scene& scene)
 }
 bool Creature::worldTick()
 {
-    this->_data._hunger = std::clamp(this->_data._hunger + 10, 0, 100);
-    if (this->_data._hunger >= 100)
+    this->g_data._hunger = std::clamp(this->g_data._hunger + 10, 0, 100);
+    if (this->g_data._hunger >= 100)
     {
-        this->_data._lifePoint = std::clamp(this->_data._lifePoint - 5, 0, 100);
-        if (this->_data._lifePoint == 0)
+        this->g_data._lifePoint = std::clamp(this->g_data._lifePoint - 5, 0, 100);
+        if (this->g_data._lifePoint == 0)
         {
             return true;
         }
     }
 
-    this->_data._thirst = std::clamp(this->_data._thirst + 10, 0, 100);
-    if (this->_data._thirst >= 100)
+    this->g_data._thirst = std::clamp(this->g_data._thirst + 10, 0, 100);
+    if (this->g_data._thirst >= 100)
     {
-        this->_data._lifePoint = std::clamp(this->_data._lifePoint - 5, 0, 100);
-        if (this->_data._lifePoint == 0)
+        this->g_data._lifePoint = std::clamp(this->g_data._lifePoint - 5, 0, 100);
+        if (this->g_data._lifePoint == 0)
         {
             return true;
         }
     }
 
-    this->_data._libido = std::clamp(this->_data._libido + this->_data._libidoAdd, 0, 100);
+    this->g_data._libido = std::clamp(this->g_data._libido + this->g_data._libidoAdd, 0, 100);
 
-    if (this->_data._pregnant)
+    if (this->g_data._pregnant)
     {
-        if (this->_timePregnant >= std::chrono::milliseconds(30000))
+        if (this->g_timePregnant >= std::chrono::milliseconds(30000))
         {
-            this->_data._pregnant = false;
+            this->g_data._pregnant = false;
             auto* scene = this->_myObjectData.lock()->getScene();
             for (std::size_t i = 0; i < fge::_random.range<std::size_t>(1, 2); ++i)
             {
@@ -180,51 +193,45 @@ FGE_OBJ_UPDATE_BODY(Creature)
 {
     bool finishMoving = this->updateMoveable(*this, deltaTime);
 
-    if (this->_actionQueue.empty())
-    { //No action in queue
-        this->_timeRandomMove += deltaTime;
+    if (this->g_data._pregnant)
+    {
+        this->g_timePregnant += deltaTime;
+    }
 
-        if (this->_timeRandomMove >= std::chrono::milliseconds{2000})
+    switch (this->g_stateMachine)
+    {
+    case States::asIndex("idle"):
+        this->g_timeRandomMove += deltaTime;
+
+        if (this->g_timeRandomMove >= std::chrono::milliseconds{2000})
         { //Random move
-            this->_timeRandomMove = std::chrono::milliseconds{0};
+            this->g_timeRandomMove = std::chrono::milliseconds::zero();
             this->setTargetPos(ls::GetRandomPositionFromCenter(this->getPosition(), 200.0f));
+            this->switchTo(States::asIndex("walking"));
+            break;
         }
 
-        if (this->_data._hunger >= 10)
+        if (this->g_data._hunger >= 10)
         { //Finding food
-            fge::ObjectContainer objects;
-            if (scene.getAllObj_ByClass("LS:OBJ:FOOD", objects) > 0)
+            if (auto object = this->findFirstWithSight(scene, "LS:OBJ:FOOD"))
             {
-                for (auto& obj: objects)
-                {
-                    float distance = fge::GetDistanceBetween(this->getPosition(), obj->getObject()->getPosition());
-                    if (distance <= this->_data._sightRadius)
-                    {
-                        this->_actionQueue.push({Action::Types::ACTION_EAT, obj->getSid()});
-                        this->setTargetPos(obj->getObject()->getPosition());
-                        break;
-                    }
-                }
+                this->g_actionQueue.push({Action::Types::ACTION_EAT, object->getSid()});
+                this->setTargetPos(object->getObject()->getPosition());
+                this->switchTo(States::asIndex("eating"));
+                break;
             }
         }
-        if (this->_data._thirst >= 10)
+        if (this->g_data._thirst >= 10)
         { //Finding drink
-            fge::ObjectContainer objects;
-            if (scene.getAllObj_ByClass("LS:OBJ:DRINK", objects) > 0)
+            if (auto object = this->findFirstWithSight(scene, "LS:OBJ:DRINK"))
             {
-                for (auto& obj: objects)
-                {
-                    float distance = fge::GetDistanceBetween(this->getPosition(), obj->getObject()->getPosition());
-                    if (distance <= this->_data._sightRadius)
-                    {
-                        this->_actionQueue.push({Action::Types::ACTION_DRINK, obj->getSid()});
-                        this->setTargetPos(obj->getObject()->getPosition());
-                        break;
-                    }
-                }
+                this->g_actionQueue.push({Action::Types::ACTION_DRINK, object->getSid()});
+                this->setTargetPos(object->getObject()->getPosition());
+                this->switchTo(States::asIndex("drinking"));
+                break;
             }
         }
-        if (this->_data._libido >= 50)
+        if (this->g_data._libido >= 50)
         { //Finding partner
             fge::ObjectContainer objects;
             if (scene.getAllObj_ByClass("LS:OBJ:CREATURE", objects) > 0)
@@ -232,25 +239,27 @@ FGE_OBJ_UPDATE_BODY(Creature)
                 for (auto& obj: objects)
                 {
                     auto* creature = obj->getObject<ls::Creature>();
-
-                    if (creature != this)
+                    if (creature == this)
                     {
-                        float distance = fge::GetDistanceBetween(this->getPosition(), creature->getPosition());
-                        if (distance <= this->_data._sightRadius)
+                        continue;
+                    }
+
+                    float distance = fge::GetDistanceBetween(this->getPosition(), creature->getPosition());
+                    if (distance <= this->g_data._sightRadius)
+                    {
+                        if (creature->g_data._libido >= 50)
                         {
-                            if (creature->_data._libido >= 50)
+                            if (!this->g_data._pregnant && !creature->g_data._pregnant)
                             {
-                                if (!this->_data._pregnant && !creature->_data._pregnant)
-                                {
-                                    if (creature->_data._gender ==
-                                        ((this->_data._gender == ls::CreatureGender::GENDER_FEMALE)
-                                                 ? ls::CreatureGender::GENDER_MALE
-                                                 : ls::CreatureGender::GENDER_FEMALE))
-                                    { //Opposite gender
-                                        this->_actionQueue.push({Action::Types::ACTION_MAKEBABY, obj->getSid()});
-                                        this->setTargetPos(creature->getPosition());
-                                        break;
-                                    }
+                                if (creature->g_data._gender ==
+                                    ((this->g_data._gender == ls::CreatureGender::GENDER_FEMALE)
+                                             ? ls::CreatureGender::GENDER_MALE
+                                             : ls::CreatureGender::GENDER_FEMALE))
+                                { //Opposite gender
+                                    this->g_actionQueue.push({Action::Types::ACTION_MAKEBABY, obj->getSid()});
+                                    this->setTargetPos(creature->getPosition());
+                                    this->switchTo(States::asIndex("loving"));
+                                    break;
                                 }
                             }
                         }
@@ -258,98 +267,133 @@ FGE_OBJ_UPDATE_BODY(Creature)
                 }
             }
         }
-    }
-    else
-    { //Pending action
-        auto targetObject = scene.getObject(this->_actionQueue.front()._target);
-
-        if (targetObject)
+        break;
+    case States::asIndex("walking"):
+        if (finishMoving)
         {
-            if (fge::GetDistanceBetween(this->_g_targetPos, targetObject->getObject()->getPosition()) >= 10.0f)
-            {
-                this->setTargetPos(targetObject->getObject()->getPosition());
-                finishMoving = false;
-            }
-
-            if (finishMoving)
-            { //Target reached
-                switch (this->_actionQueue.front()._type)
-                {
-                case Action::Types::ACTION_EAT:
-                {
-                    auto nutrition = targetObject->getObject<ls::Food>()->_nutrition;
-                    this->_data._hunger = std::clamp(this->_data._hunger - nutrition, 0, 100);
-                    scene.delObject(targetObject->getSid());
-                }
-                break;
-                case Action::Types::ACTION_DRINK:
-                {
-                    auto nutrition = targetObject->getObject<ls::Drink>()->_nutrition;
-                    this->_data._thirst = std::clamp(this->_data._thirst - nutrition, 0, 100);
-                    scene.delObject(targetObject->getSid());
-                }
-                break;
-                case Action::Types::ACTION_MAKEBABY:
-                {
-                    auto* creature = targetObject->getObject<ls::Creature>();
-
-                    //Already pregnant
-                    if (creature->_data._pregnant || this->_data._pregnant)
-                    {
-                        break;
-                    }
-
-                    this->_data._libido = 0;
-
-                    creature->_data._libido = 0;
-                    if (creature->_data._gender == ls::CreatureGender::GENDER_FEMALE)
-                    {
-                        creature->_data._pregnant = true;
-                    }
-                    this->_timePregnant = std::chrono::milliseconds{0};
-                }
-                break;
-                }
-
-                this->_actionQueue.pop();
-            }
-            /*else
-            {
-                if (this->_timeRandomMove >= std::chrono::milliseconds{500})
-                {
-                    this->_timeRandomMove = std::chrono::milliseconds{0};
-                    this->setTargetPos( targetObject->getObject()->getPosition() );
-                }
-            }*/
+            this->switchTo(States::asIndex("idle"));
         }
-        else
-        {
-            this->_actionQueue.pop();
-        }
-    }
-
-    if (this->_data._pregnant)
+        break;
+    case States::asIndex("eating"):
     {
-        this->_timePregnant += deltaTime;
+        auto targetObject = scene.getObject(this->g_actionQueue.front()._target);
+
+        if (!targetObject)
+        {
+            this->g_actionQueue.pop();
+            this->switchTo(States::asIndex("idle"));
+            break;
+        }
+
+        if (fge::GetDistanceBetween(this->_g_targetPos, targetObject->getObject()->getPosition()) >= 10.0f)
+        {
+            this->setTargetPos(targetObject->getObject()->getPosition());
+            break;
+        }
+
+        if (!finishMoving)
+        {
+            break;
+        }
+
+        //Target reached
+        auto nutrition = targetObject->getObject<ls::Food>()->_nutrition;
+        this->g_data._hunger = std::clamp(this->g_data._hunger - nutrition, 0, 100);
+        scene.delObject(targetObject->getSid());
+        this->g_actionQueue.pop();
+        this->switchTo(States::asIndex("idle"));
+        break;
+    }
+    case States::asIndex("drinking"):
+    {
+        auto targetObject = scene.getObject(this->g_actionQueue.front()._target);
+
+        if (!targetObject)
+        {
+            this->g_actionQueue.pop();
+            this->switchTo(States::asIndex("idle"));
+            break;
+        }
+
+        if (fge::GetDistanceBetween(this->_g_targetPos, targetObject->getObject()->getPosition()) >= 10.0f)
+        {
+            this->setTargetPos(targetObject->getObject()->getPosition());
+            break;
+        }
+
+        if (!finishMoving)
+        {
+            break;
+        }
+
+        //Target reached
+        auto nutrition = targetObject->getObject<ls::Drink>()->_nutrition;
+        this->g_data._thirst = std::clamp(this->g_data._thirst - nutrition, 0, 100);
+        scene.delObject(targetObject->getSid());
+        this->g_actionQueue.pop();
+        this->switchTo(States::asIndex("idle"));
+        break;
+    }
+    case States::asIndex("loving"):
+    {
+        auto targetObject = scene.getObject(this->g_actionQueue.front()._target);
+
+        if (!targetObject)
+        {
+            this->g_actionQueue.pop();
+            this->switchTo(States::asIndex("idle"));
+            break;
+        }
+
+        if (fge::GetDistanceBetween(this->_g_targetPos, targetObject->getObject()->getPosition()) >= 10.0f)
+        {
+            this->setTargetPos(targetObject->getObject()->getPosition());
+            break;
+        }
+
+        if (!finishMoving)
+        {
+            break;
+        }
+
+        //Target reached
+        auto* creature = targetObject->getObject<ls::Creature>();
+
+        //Already pregnant
+        if (creature->g_data._pregnant || this->g_data._pregnant)
+        {
+            this->g_actionQueue.pop();
+            this->switchTo(States::asIndex("idle"));
+            break;
+        }
+
+        this->g_data._libido = 0;
+        creature->g_data._libido = 0;
+
+        if (creature->g_data._gender == ls::CreatureGender::GENDER_FEMALE)
+        {
+            creature->g_data._pregnant = true;
+        }
+
+        this->g_timePregnant = std::chrono::milliseconds::zero();
+
+        this->g_actionQueue.pop();
+        this->switchTo(States::asIndex("idle"));
+        break;
+    }
     }
 }
 #else
 {
-    this->_timeAnimation += deltaTime;
+    FGE_OBJ_UPDATE_CALL(this->g_animCreature);
 
-    if (this->_timeAnimation >= std::chrono::milliseconds{this->_anim.getFrame()->_ticks})
+    if (this->g_speakClock.getElapsedTime() >= this->g_speakDelay)
     {
-        this->_timeAnimation = std::chrono::milliseconds{0};
-        this->_anim.nextFrame();
-    }
+        this->g_speakClock.restart();
+        this->g_speakDelay = std::chrono::milliseconds(fge::_random.range(6000, 50000));
+        this->g_speakSound = "creature" + fge::string::ToStr(fge::_random.range(1, 2));
 
-    if (this->_speakClock.getElapsedTime() >= this->_speakDelay)
-    {
-        this->_speakClock.restart();
-        this->_speakDelay = std::chrono::milliseconds(fge::_random.range(6000, 50000));
-        this->_speakSound = "ugandan" + fge::string::ToStr(fge::_random.range(1, 2));
-
-        this->_speakSound.playAudio();
+        this->g_speakSound.playAudio();
     }
 
     this->updateMoveable(*this, deltaTime);
@@ -359,9 +403,6 @@ FGE_OBJ_UPDATE_BODY(Creature)
 #ifndef FGE_DEF_SERVER
 FGE_OBJ_DRAW_BODY(Creature)
 {
-    this->g_animTexture->_ptr = this->_anim.retrieveTexture();
-    this->g_spriteCreature.setTexture(this->g_animTexture);
-
     auto copyStates = states.copy();
     copyStates._resTransform.set(target.requestGlobalTransform(*this, states._resTransform));
 
@@ -375,7 +416,7 @@ FGE_OBJ_DRAW_BODY(Creature)
     this->g_rectBarThirst.draw(target, copyStates);
     this->g_rectBarLibido.draw(target, copyStates);
 
-    this->g_spriteCreature.draw(target, copyStates);
+    this->g_animCreature.draw(target, copyStates);
 }
 #endif
 
@@ -397,7 +438,11 @@ void Creature::networkRegister()
         }
     }, this);
 
-    this->_data.networkRegister(this->_netList, this, &Creature::refreshStats);
+    this->g_data.networkRegister(this->_netList, this, &Creature::refreshStats);
+
+    this->_netList.push<fge::net::NetworkTypeStateful>(this)->_onApplied.addLambda([&]() {
+        this->g_txtGender.setString(this->g_text + " " + States::asString(this->g_stateMachine.getState()));
+    });
 }
 
 void Creature::save(nlohmann::json& jsonObject)
@@ -411,12 +456,14 @@ void Creature::load(nlohmann::json& jsonObject, std::filesystem::path const& fil
 void Creature::pack(fge::net::Packet& pck)
 {
     fge::Object::pack(pck);
-    pck << this->_data;
+    pck << this->g_data;
+    fge::net::NetworkTypeStateful::PackState(pck, *this);
 }
 void Creature::unpack(fge::net::Packet const& pck)
 {
     fge::Object::unpack(pck);
-    pck >> this->_data;
+    pck >> this->g_data;
+    fge::net::NetworkTypeStateful::UnpackState(pck, *this);
     this->refreshStats();
 }
 
@@ -431,20 +478,23 @@ char const* Creature::getReadableClassName() const
 
 void Creature::refreshStats()
 {
-    float const scale = (2.0f * static_cast<float>(this->_data._height)) / 100.0f;
-    this->g_spriteCreature.setScale({scale, scale});
+    float const scale = (2.0f * static_cast<float>(this->g_data._height)) / 100.0f;
+#ifndef FGE_DEF_SERVER
+    this->g_animCreature.setScale(scale);
+#endif
 
-    this->g_circleSight.setRadius(this->_data._sightRadius);
-    this->g_circleSight.setOrigin({this->_data._sightRadius, this->_data._sightRadius});
+    this->g_circleSight.setRadius(this->g_data._sightRadius);
+    this->g_circleSight.setOrigin({this->g_data._sightRadius, this->g_data._sightRadius});
 
-    this->g_txtGender.setString(
-            std::string(this->_data._gender == ls::CreatureGender::GENDER_MALE ? "male" : "female") +
-            (this->_data._pregnant ? " pregnant" : ""));
+    this->g_text = tiny_utf8::string(this->g_data._gender == ls::CreatureGender::GENDER_MALE ? "male" : "female") +
+                   (this->g_data._pregnant ? " pregnant" : "");
 
-    this->g_rectBarLife.setSize({this->_data._lifePoint, 5});
-    this->g_rectBarHunger.setSize({this->_data._hunger, 5});
-    this->g_rectBarThirst.setSize({this->_data._thirst, 5});
-    this->g_rectBarLibido.setSize({this->_data._libido, 5});
+    this->g_txtGender.setString(this->g_text + " " + States::asString(this->g_stateMachine.getState()));
+
+    this->g_rectBarLife.setSize({this->g_data._lifePoint, 5});
+    this->g_rectBarHunger.setSize({this->g_data._hunger, 5});
+    this->g_rectBarThirst.setSize({this->g_data._thirst, 5});
+    this->g_rectBarLibido.setSize({this->g_data._libido, 5});
 }
 
 } // namespace ls
