@@ -216,11 +216,18 @@ void Scene::update(fge::RenderTarget& target,
                    std::underlying_type_t<UpdateFlags> flags)
 #endif //FGE_DEF_SERVER
 {
+    this->_netList.update(deltaTime);
+
     //Update order is not guaranteed (unordered storage), only the draw order is.
     for (auto it = this->g_objects.begin(); it != this->g_objects.end();)
     {
         this->g_updatedObject = &(*it);
         auto updatedObject = it->_data;
+
+        if ((updatedObject->g_object->_netControlFlags & Object::NetControlFlags::NET_AUTO_UPDATE) > 0)
+        {
+            updatedObject->g_object->_netList.update(deltaTime);
+        }
 
         if (updatedObject->g_object->isNeedingAnchorUpdate())
         {
@@ -1284,6 +1291,7 @@ std::optional<fge::net::Error> Scene::unpack(fge::net::Packet const& pck, bool c
             }
 
             buffObject->g_object->unpack(pck);
+            buffObject->g_object->_netList.resync();
 
             return chain;
         }).end();
@@ -1798,8 +1806,10 @@ std::optional<fge::net::Error> Scene::unpackWatchedEvent(fge::net::Packet const&
                     return chain.invalidate(
                             net::Error{net::Error::Types::ERR_EXTRACT, pck.getReadPos(), "unknown class ID", func});
                 }
-                this->newObject(FGE_NEWOBJECT_PTR(newObj), buffPlan, buffSid, buffType, false, OBJ_CONTEXT_NETWORK)
-                        ->g_object->unpack(pck);
+                auto const newObject = this->newObject(FGE_NEWOBJECT_PTR(newObj), buffPlan, buffSid, buffType, false,
+                                                       OBJ_CONTEXT_NETWORK);
+                newObject->g_object->unpack(pck);
+                newObject->g_object->_netList.resync();
             }
             break;
             case SceneNetEvent::Events::OBJECT_SIGNALED:

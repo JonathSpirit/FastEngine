@@ -425,8 +425,8 @@ The network managers only move packets. The game state is synchronized by `fge::
   modifications. It keeps a modification flag **per client** (`PerClientSyncContext`), so each client only
   receives what changed since its last update.
 * Specialized types exist: `NetworkType<T>` (trivial types), `NetworkTypeSmoothFloat` /
-  `NetworkTypeSmoothVec2Float` (only applied above an error threshold), `NetworkTypeProperty`,
-  `NetworkTypePropertyList`, `NetworkTypeVector`, `NetworkTypeEvents`, `NetworkTypeManual`,
+  `NetworkTypeSmoothVec2Float` / `NetworkTypeSmoothAngle` (see [Smooth values](#smooth-values)),
+  `NetworkTypeProperty`, `NetworkTypePropertyList`, `NetworkTypeVector`, `NetworkTypeEvents`, `NetworkTypeManual`,
   `NetworkTypeScene`, `NetworkTypeTag`.
 * `NetworkTypeHandler` groups them. Every `Object` has one (`_netList`), and the `Scene` has its own.
 
@@ -439,6 +439,49 @@ The network managers only move packets. The game state is synchronized by `fge::
 
 `Scene::clientsCheckup(clients)` must be called so the scene knows which clients exist (to create or
 remove their per-client sync data).
+
+<a id="smooth-values"></a>
+### Smooth values
+
+A `NetworkType<T>` directly writes the received value, so a position is only moved at the server tick rate.
+The smooth types hide this:
+
+* The first received value, or a value with an error greater or equal to the **error range**, is directly
+  applied (teleport).
+* Otherwise the error is absorbed little by little, during the estimated time between two updates multiplied
+  by the **smooth factor** (1.5 by default). A greater factor hides more jitter, but adds more delay.
+* If nothing is received for a while, the value goes to the exact last received value (the server only sends
+  modified values).
+
+| Type | Use |
+|------|-----|
+| `NetworkTypeSmoothVec2Float` | Position, scale, ... The error is the distance between the two vectors. |
+| `NetworkTypeSmoothFloat` | Linear value. |
+| `NetworkTypeSmoothAngle` | Angle in degrees, always uses the shortest turn (359 -> 1 is a turn of 2 degrees). |
+
+The same registration can be used by the client and the server:
+
+```cpp
+void Player::networkRegister()
+{
+    this->_netList.clear();
+
+    this->g_netPosition = this->_netList.push<fge::net::NetworkTypeSmoothVec2Float>(
+            fge::DataAccessor<fge::Vector2f>{&this->getPosition(),
+                                             [this](fge::Vector2f const& pos) { this->setPosition(pos); }},
+            64.0f);
+}
+```
+
+`isMoving()` and `getLastDisplacement()` can be used to choose the animation of a remote object: `isMoving()`
+stays `true` between two updates. As only the error is absorbed, the client can also simulate the
+movement of the object between two updates.
+
+`Scene::update()` updates the network types just before the update of the object. This is controlled by the
+`NET_AUTO_UPDATE` flag of `Object::_netControlFlags`. When the flag is not set, call
+`_netList.update(deltaTime)` manually. Network types of child objects are not handled by the scene.
+
+The time between two updates is estimated up to 300 ms, a slower server tick will not be completely smooth.
 
 A typical server tick:
 

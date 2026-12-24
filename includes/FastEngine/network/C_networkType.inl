@@ -17,7 +17,7 @@
 namespace fge::net
 {
 
-///NetworkType
+//NetworkType
 
 template<class T>
 NetworkType<T>::NetworkType(fge::DataAccessor<T> source) :
@@ -73,7 +73,264 @@ void NetworkType<T>::forceUncheck()
     this->g_typeCopy = this->g_typeSource._getter();
 }
 
-///NetworkTypeProperty
+//SmoothLinearTraits
+
+template<class T>
+float SmoothLinearTraits<T>::length(T const& difference)
+{
+    if constexpr (std::is_floating_point_v<T>)
+    {
+        return std::abs(difference);
+    }
+    else
+    {
+        return glm::length(difference);
+    }
+}
+template<class T>
+bool SmoothLinearTraits<T>::isFinite(T const& value)
+{
+    if constexpr (std::is_floating_point_v<T>)
+    {
+        return std::isfinite(value);
+    }
+    else
+    {
+        return std::isfinite(value.x) && std::isfinite(value.y);
+    }
+}
+
+//SmoothAngleTraits
+
+inline float SmoothAngleTraits::difference(float from, float to)
+{
+    return std::remainder(to - from, 360.0f); //-180 to 180
+}
+inline float SmoothAngleTraits::advance(float value, float step)
+{
+    float const angle = std::fmod(value + step, 360.0f);
+    return angle < 0.0f ? angle + 360.0f : angle;
+}
+
+//NetworkTypeSmooth
+
+template<class T, class TTraits>
+NetworkTypeSmooth<T, TTraits>::NetworkTypeSmooth(fge::DataAccessor<T> source, float errorRange, float smoothFactor) :
+        g_typeCopy(source._getter()),
+        g_typeSource(std::move(source)),
+        g_errorRange(errorRange),
+        g_smoothFactor(smoothFactor),
+        g_target(g_typeCopy)
+{}
+
+template<class T, class TTraits>
+void const* NetworkTypeSmooth<T, TTraits>::getSource() const
+{
+    return nullptr;
+}
+
+template<class T, class TTraits>
+bool NetworkTypeSmooth<T, TTraits>::applyData(Packet const& pck)
+{
+    T received{};
+    if (!(pck >> received) || !TTraits::isFinite(received))
+    { //A non-finite value will never be recovered once applied
+        return false;
+    }
+
+    if (this->g_state == States::EMPTY)
+    {
+        this->g_lastDisplacement = T{};
+        this->g_error = T{};
+        this->g_errorTime = 0.0f;
+        this->g_state = States::SETTLED;
+        this->g_typeSource._setter(received);
+    }
+    else
+    {
+        this->g_lastDisplacement = TTraits::difference(this->g_target, received);
+
+        //Estimate the time between two received values, it is averaged in order to hide the network jitter
+        if (this->g_receiveTime > 0.0f && this->g_receiveTime <= FGE_NET_SMOOTH_MAX_INTERVAL)
+        {
+            this->g_interval = this->g_interval * 0.8f + this->g_receiveTime * 0.2f;
+        }
+
+        this->g_error = TTraits::difference(this->g_typeSource._getter(), received);
+        if (TTraits::length(this->g_error) >= this->g_errorRange)
+        { //Too much error
+            this->g_error = T{};
+            this->g_errorTime = 0.0f;
+            this->g_state = States::SETTLED;
+            this->g_typeSource._setter(received);
+        }
+        else
+        {
+            this->g_errorTime = this->g_interval * this->g_smoothFactor;
+            this->g_state = States::SMOOTHING;
+        }
+    }
+
+    this->g_typeCopy = received;
+    this->g_target = received;
+    this->g_receiveTime = 0.0f;
+
+    this->setLastUpdateTime();
+    this->clearWaitingUpdateFlag();
+    this->_onApplied.call();
+    return true;
+}
+template<class T, class TTraits>
+void NetworkTypeSmooth<T, TTraits>::packData(Packet& pck, Identity const& id)
+{
+    if (this->clearModificationFlag(id))
+    {
+        pck << this->g_typeSource._getter();
+    }
+}
+template<class T, class TTraits>
+void NetworkTypeSmooth<T, TTraits>::packData(Packet& pck)
+{
+    pck << this->g_typeSource._getter();
+}
+
+template<class T, class TTraits>
+bool NetworkTypeSmooth<T, TTraits>::check() const
+{
+    return (this->g_typeSource._getter() != this->g_typeCopy) || this->_g_force;
+}
+template<class T, class TTraits>
+void NetworkTypeSmooth<T, TTraits>::forceCheck()
+{
+    this->_g_force = true;
+}
+template<class T, class TTraits>
+void NetworkTypeSmooth<T, TTraits>::forceUncheck()
+{
+    this->_g_force = false;
+    this->g_typeCopy = this->g_typeSource._getter();
+}
+
+template<class T, class TTraits>
+bool NetworkTypeSmooth<T, TTraits>::isUpdatable() const
+{
+    return true;
+}
+template<class T, class TTraits>
+void NetworkTypeSmooth<T, TTraits>::update(fge::DeltaTime const& deltaTime)
+{
+    if (this->g_state == States::EMPTY || this->g_state == States::SYNCED)
+    { //Nothing has been received (always the case on the server side)
+        return;
+    }
+
+    float const delta = deltaTime.seconds();
+    this->g_receiveTime += delta;
+
+    if (this->g_state == States::SMOOTHING)
+    {
+        T step = this->g_error;
+        if (delta < this->g_errorTime)
+        {
+            step *= delta / this->g_errorTime;
+            this->g_errorTime -= delta;
+        }
+        else
+        { //Last step
+            this->g_errorTime = 0.0f;
+            this->g_state = States::SETTLED;
+        }
+        this->g_error -= step;
+        this->g_typeSource._setter(TTraits::advance(this->g_typeSource._getter(), step));
+        return;
+    }
+
+    //The server only send modified values, without any news the last received value is the exact one
+    if (this->g_receiveTime < this->g_interval * FGE_NET_SMOOTH_SETTLE_FACTOR)
+    {
+        return;
+    }
+
+    T const value = this->g_typeSource._getter();
+    T const remaining = TTraits::difference(value, this->g_target);
+    float const remainingLength = TTraits::length(remaining);
+    if (remainingLength == 0.0f)
+    {
+        return;
+    }
+
+    if (delta >= this->g_interval || remainingLength <= this->g_errorRange * 0.001f)
+    {
+        this->g_typeSource._setter(this->g_target);
+        return;
+    }
+    this->g_typeSource._setter(TTraits::advance(value, remaining * (delta / this->g_interval)));
+}
+template<class T, class TTraits>
+void NetworkTypeSmooth<T, TTraits>::resync()
+{
+    this->g_typeCopy = this->g_typeSource._getter();
+    this->g_target = this->g_typeCopy;
+    this->g_lastDisplacement = T{};
+    this->g_error = T{};
+    this->g_errorTime = 0.0f;
+    this->g_receiveTime = 0.0f;
+    this->g_state = States::SYNCED;
+}
+
+template<class T, class TTraits>
+T const& NetworkTypeSmooth<T, TTraits>::getCache() const
+{
+    return this->g_typeCopy;
+}
+template<class T, class TTraits>
+void NetworkTypeSmooth<T, TTraits>::setErrorRange(float range)
+{
+    this->g_errorRange = range;
+}
+template<class T, class TTraits>
+float NetworkTypeSmooth<T, TTraits>::getErrorRange() const
+{
+    return this->g_errorRange;
+}
+
+template<class T, class TTraits>
+void NetworkTypeSmooth<T, TTraits>::setSmoothFactor(float factor)
+{
+    this->g_smoothFactor = factor;
+}
+template<class T, class TTraits>
+float NetworkTypeSmooth<T, TTraits>::getSmoothFactor() const
+{
+    return this->g_smoothFactor;
+}
+
+template<class T, class TTraits>
+T const& NetworkTypeSmooth<T, TTraits>::getTarget() const
+{
+    return this->g_target;
+}
+template<class T, class TTraits>
+T const& NetworkTypeSmooth<T, TTraits>::getLastDisplacement() const
+{
+    return this->g_lastDisplacement;
+}
+template<class T, class TTraits>
+bool NetworkTypeSmooth<T, TTraits>::isMoving() const
+{
+    if (this->g_lastDisplacement == T{})
+    {
+        return false;
+    }
+    return this->g_state == States::SMOOTHING || this->g_receiveTime < this->g_interval * FGE_NET_SMOOTH_MOVING_FACTOR;
+}
+template<class T, class TTraits>
+std::chrono::duration<float> NetworkTypeSmooth<T, TTraits>::getUpdateInterval() const
+{
+    return std::chrono::duration<float>{this->g_interval};
+}
+
+//NetworkTypeProperty
 
 template<class T>
 NetworkTypeProperty<T>::NetworkTypeProperty(fge::Property* source) :
@@ -128,7 +385,7 @@ void NetworkTypeProperty<T>::forceUncheck()
     this->g_typeSource->setModifiedFlag(false);
 }
 
-///NetworkTypePropertyList
+//NetworkTypePropertyList
 template<class T>
 NetworkTypePropertyList<T>::NetworkTypePropertyList(fge::PropertyList* source, std::string const& vname) :
         g_typeSource(source),
@@ -195,7 +452,7 @@ std::string const& NetworkTypePropertyList<T>::getValueName() const
     return this->g_vname;
 }
 
-///NetworkTypeManual
+//NetworkTypeManual
 template<class T>
 NetworkTypeManual<T>::NetworkTypeManual(T* source) :
         g_typeSource(source),
@@ -523,7 +780,7 @@ bool NetworkTypeVector<T>::applyData(Packet const& pck)
                 }
                 else
                 {
-                    return false; ///TODO: handle error
+                    return false; //TODO: handle error
                 }
                 break;
             case RecordedEventTypes::REMOVE_ALL:
@@ -536,7 +793,7 @@ bool NetworkTypeVector<T>::applyData(Packet const& pck)
                 }
                 else
                 {
-                    return false; ///TODO: handle error
+                    return false; //TODO: handle error
                 }
                 break;
             }

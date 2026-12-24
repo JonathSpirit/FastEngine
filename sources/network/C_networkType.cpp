@@ -217,6 +217,13 @@ bool NetworkTypeBase::isForced() const
     return this->_g_force;
 }
 
+bool NetworkTypeBase::isUpdatable() const
+{
+    return false;
+}
+void NetworkTypeBase::update([[maybe_unused]] fge::DeltaTime const& deltaTime) {}
+void NetworkTypeBase::resync() {}
+
 void NetworkTypeBase::clearExplicitUpdateFlag()
 {
     this->_g_needExplicitUpdate = false;
@@ -257,7 +264,7 @@ void NetworkTypeBase::setLastUpdateTime()
             std::chrono::steady_clock::now().time_since_epoch());
 }
 
-///NetworkTypeScene
+//NetworkTypeScene
 
 NetworkTypeScene::NetworkTypeScene(fge::Scene* source) :
         g_typeSource(source)
@@ -318,150 +325,7 @@ bool NetworkTypeScene::check() const
 void NetworkTypeScene::forceCheck() {}
 void NetworkTypeScene::forceUncheck() {}
 
-///NetworkTypeSmoothVec2Float
-
-NetworkTypeSmoothVec2Float::NetworkTypeSmoothVec2Float(fge::DataAccessor<fge::Vector2f> source, float errorRange) :
-        g_typeCopy(source._getter()),
-        g_typeSource(std::move(source)),
-        g_errorRange(errorRange)
-{}
-
-void const* NetworkTypeSmoothVec2Float::getSource() const
-{
-    return nullptr;
-}
-
-bool NetworkTypeSmoothVec2Float::applyData(Packet const& pck)
-{
-    if (pck >> this->g_typeCopy)
-    {
-        fge::Vector2f const source = this->g_typeSource._getter();
-        float const error = std::abs(this->g_typeCopy.x - source.x) + std::abs(this->g_typeCopy.y - source.y);
-        if (error >= this->g_errorRange)
-        { //Too much error
-            this->g_typeSource._setter(this->g_typeCopy);
-            this->setLastUpdateTime();
-            this->clearWaitingUpdateFlag();
-            this->_onApplied.call();
-            return true;
-        }
-
-        //Acceptable error, continuing
-        return true;
-    }
-    return false;
-}
-void NetworkTypeSmoothVec2Float::packData(Packet& pck, Identity const& id)
-{
-    if (this->clearModificationFlag(id))
-    {
-        pck << this->g_typeSource._getter();
-    }
-}
-void NetworkTypeSmoothVec2Float::packData(Packet& pck)
-{
-    pck << this->g_typeSource._getter();
-}
-
-bool NetworkTypeSmoothVec2Float::check() const
-{
-    return (this->g_typeSource._getter() != this->g_typeCopy) || this->_g_force;
-}
-void NetworkTypeSmoothVec2Float::forceCheck()
-{
-    this->_g_force = true;
-}
-void NetworkTypeSmoothVec2Float::forceUncheck()
-{
-    this->_g_force = false;
-    this->g_typeCopy = this->g_typeSource._getter();
-}
-
-fge::Vector2f const& NetworkTypeSmoothVec2Float::getCache() const
-{
-    return this->g_typeCopy;
-}
-void NetworkTypeSmoothVec2Float::setErrorRange(float range)
-{
-    this->g_errorRange = range;
-}
-float NetworkTypeSmoothVec2Float::getErrorRange() const
-{
-    return this->g_errorRange;
-}
-
-///NetworkTypeSmoothFloat
-
-NetworkTypeSmoothFloat::NetworkTypeSmoothFloat(fge::DataAccessor<float> source, float errorRange) :
-        g_typeCopy(source._getter()),
-        g_typeSource(std::move(source)),
-        g_errorRange(errorRange)
-{}
-
-void const* NetworkTypeSmoothFloat::getSource() const
-{
-    return nullptr;
-}
-
-bool NetworkTypeSmoothFloat::applyData(Packet const& pck)
-{
-    if (pck >> this->g_typeCopy)
-    {
-        float error = std::abs(this->g_typeCopy - this->g_typeSource._getter());
-        if (error >= this->g_errorRange)
-        { //Too much error
-            this->g_typeSource._setter(this->g_typeCopy);
-            this->setLastUpdateTime();
-            this->clearWaitingUpdateFlag();
-            this->_onApplied.call();
-            return true;
-        }
-
-        //Acceptable error, continuing
-        return true;
-    }
-    return false;
-}
-void NetworkTypeSmoothFloat::packData(Packet& pck, Identity const& id)
-{
-    if (this->clearModificationFlag(id))
-    {
-        pck << this->g_typeSource._getter();
-    }
-}
-void NetworkTypeSmoothFloat::packData(Packet& pck)
-{
-    pck << this->g_typeSource._getter();
-}
-
-bool NetworkTypeSmoothFloat::check() const
-{
-    return (this->g_typeSource._getter() != this->g_typeCopy) || this->_g_force;
-}
-void NetworkTypeSmoothFloat::forceCheck()
-{
-    this->_g_force = true;
-}
-void NetworkTypeSmoothFloat::forceUncheck()
-{
-    this->_g_force = false;
-    this->g_typeCopy = this->g_typeSource._getter();
-}
-
-float NetworkTypeSmoothFloat::getCache() const
-{
-    return this->g_typeCopy;
-}
-void NetworkTypeSmoothFloat::setErrorRange(float range)
-{
-    this->g_errorRange = range;
-}
-float NetworkTypeSmoothFloat::getErrorRange() const
-{
-    return this->g_errorRange;
-}
-
-///NetworkTypeTag
+//NetworkTypeTag
 
 NetworkTypeTag::NetworkTypeTag(fge::TagList* source, std::string tag) :
         g_typeSource(source),
@@ -508,7 +372,7 @@ bool NetworkTypeTag::check() const
 void NetworkTypeTag::forceCheck() {}
 void NetworkTypeTag::forceUncheck() {}
 
-///NetworkTypeStateful
+//NetworkTypeStateful
 
 NetworkTypeStateful::NetworkTypeStateful(fge::Stateful* source) :
         g_typeSource(source),
@@ -577,15 +441,17 @@ bool NetworkTypeStateful::UnpackState(Packet const& pck, fge::Stateful& stateful
     return true;
 }
 
-///NetworkTypeContainer
+//NetworkTypeContainer
 
 void NetworkTypeHandler::clear()
 {
     this->g_data.clear();
+    this->g_haveUpdatable = false;
 }
 
 NetworkTypeBase* NetworkTypeHandler::push(std::unique_ptr<NetworkTypeBase>&& newNet)
 {
+    this->g_haveUpdatable = this->g_haveUpdatable || newNet->isUpdatable();
     return this->g_data.emplace_back(std::move(newNet)).get();
 }
 
@@ -623,7 +489,7 @@ std::size_t NetworkTypeHandler::packNeededUpdate(Packet& pck) const
 }
 void NetworkTypeHandler::unpackNeededUpdate(Packet const& pck, Identity const& id) const
 {
-    ///TODO : need safe data extraction with net rules
+    //TODO : need safe data extraction with net rules
     SizeType count{0};
     pck >> count;
 
@@ -664,6 +530,21 @@ void NetworkTypeHandler::forceUncheckClient(Identity const& id) const
     for (auto const& netType: this->g_data)
     {
         netType->forceUncheckClient(id);
+    }
+}
+
+void NetworkTypeHandler::updateAll(fge::DeltaTime const& deltaTime) const
+{
+    for (auto const& netType: this->g_data)
+    {
+        netType->update(deltaTime);
+    }
+}
+void NetworkTypeHandler::resync() const
+{
+    for (auto const& netType: this->g_data)
+    {
+        netType->resync();
     }
 }
 

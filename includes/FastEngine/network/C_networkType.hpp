@@ -22,8 +22,11 @@
 #include "C_packet.hpp"
 #include "FastEngine/C_callback.hpp"
 #include "FastEngine/C_dataAccessor.hpp"
+#include "FastEngine/C_deltaTime.hpp"
 #include "FastEngine/C_flag.hpp"
 #include "FastEngine/C_propertyList.hpp"
+#include "FastEngine/C_vector.hpp"
+#include <cmath>
 #include <deque>
 #include <memory>
 #include <string>
@@ -31,6 +34,12 @@
 #include <vector>
 
 #define FGE_NET_WAITING_UPDATE_DELAY std::chrono::milliseconds(800)
+
+#define FGE_NET_SMOOTH_DEFAULT_FACTOR 1.5f   ///< Default smooth factor of a NetworkTypeSmooth
+#define FGE_NET_SMOOTH_DEFAULT_INTERVAL 0.1f ///< Default estimated time between two received values (s)
+#define FGE_NET_SMOOTH_MAX_INTERVAL 0.3f     ///< Above this, the value was not changing and the interval is ignored (s)
+#define FGE_NET_SMOOTH_MOVING_FACTOR 1.5f ///< The value is not moving if nothing is received after (interval * factor)
+#define FGE_NET_SMOOTH_SETTLE_FACTOR 4.0f ///< Go to the exact value if nothing is received after (interval * factor)
 
 namespace fge
 {
@@ -221,6 +230,25 @@ public:
      */
     [[nodiscard]] bool isForced() const;
 
+    /**
+     * \brief Check if the network type need to be updated every frame with update()
+     *
+     * The result must not change during the lifetime of the network type.
+     */
+    [[nodiscard]] virtual bool isUpdatable() const;
+    /**
+     * \brief Update the network type, generally called every frame by the Scene
+     *
+     * \param deltaTime The time since the last update
+     */
+    virtual void update(fge::DeltaTime const& deltaTime);
+    /**
+     * \brief Tell that the source has been synchronized without using applyData()
+     *
+     * This is called by the Scene when an object has been completely unpacked with Object::unpack().
+     */
+    virtual void resync();
+
     void clearExplicitUpdateFlag();
     /**
      * \brief Tell that this network type need an explicit update from the server
@@ -386,46 +414,66 @@ private:
 };
 
 /**
- * \class NetworkTypeSmoothVec2Float
+ * \struct SmoothLinearTraits
  * \ingroup network
- * \brief The network type for a vector2 float that wait for the error threshold in order to set the value
- * (useful for smooth position sync)
+ * \brief The operations needed by NetworkTypeSmooth for a linear value (float, fge::Vector2f)
  */
-class FGE_API NetworkTypeSmoothVec2Float : public NetworkTypeBase
+template<class T>
+struct SmoothLinearTraits
 {
-public:
-    NetworkTypeSmoothVec2Float(fge::DataAccessor<fge::Vector2f> source, float errorRange);
-    ~NetworkTypeSmoothVec2Float() override = default;
-
-    void const* getSource() const override;
-
-    bool applyData(Packet const& pck) override;
-    void packData(Packet& pck, Identity const& id) override;
-    void packData(Packet& pck) override;
-
-    bool check() const override;
-    void forceCheck() override;
-    void forceUncheck() override;
-
-    fge::Vector2f const& getCache() const;
-    void setErrorRange(float range);
-    float getErrorRange() const;
-
-private:
-    fge::Vector2f g_typeCopy;
-    fge::DataAccessor<fge::Vector2f> g_typeSource;
-    float g_errorRange;
+    [[nodiscard]] static T difference(T const& from, T const& to) { return to - from; }
+    [[nodiscard]] static T advance(T const& value, T const& step) { return value + step; }
+    [[nodiscard]] static float length(T const& difference);
+    [[nodiscard]] static bool isFinite(T const& value);
 };
 /**
- * \class NetworkTypeSmoothFloat
+ * \struct SmoothAngleTraits
  * \ingroup network
- * \brief The network type for a float that wait for the error threshold in order to set the value
+ * \brief The operations needed by NetworkTypeSmooth for an angle in degree (always use the shortest turn)
  */
-class FGE_API NetworkTypeSmoothFloat : public NetworkTypeBase
+struct SmoothAngleTraits
+{
+    [[nodiscard]] static float difference(float from, float to);
+    [[nodiscard]] static float advance(float value, float step);
+    [[nodiscard]] static float length(float difference) { return std::abs(difference); }
+    [[nodiscard]] static bool isFinite(float value) { return std::isfinite(value); }
+};
+
+/**
+ * \class NetworkTypeSmooth
+ * \ingroup network
+ * \brief The network type for a value that must move smoothly between two network updates
+ *
+ * When a value is received, the error between the local value and the received one is computed :
+ *  - if the error is greater or equal to the error range, the received value is directly applied (teleport).
+ *  - otherwise the error is absorbed gradually by update(), during the estimated time between
+ *    two network updates multiplied by the smooth factor.
+ *
+ * As only the error is absorbed, the value can also be moved by a local simulation (prediction).
+ * The server only send a value when it has changed, so if nothing has been received for a while
+ * the value is moved to the exact last received value.
+ *
+ * update() is automatically called by the Scene before the update of the object,
+ * see Object::_netControlFlags in order to disable this behavior.
+ *
+ * On the server side, this type act like a regular NetworkType.
+ *
+ * \tparam T The type of the value
+ * \tparam TTraits The operations used on the value
+ */
+template<class T, class TTraits>
+class NetworkTypeSmooth : public NetworkTypeBase
 {
 public:
-    NetworkTypeSmoothFloat(fge::DataAccessor<float> source, float errorRange);
-    ~NetworkTypeSmoothFloat() override = default;
+    /**
+     * \param source The accessor of the value
+     * \param errorRange The error from which the received value is directly applied
+     * \param smoothFactor The smooth factor, see setSmoothFactor()
+     */
+    NetworkTypeSmooth(fge::DataAccessor<T> source,
+                      float errorRange,
+                      float smoothFactor = FGE_NET_SMOOTH_DEFAULT_FACTOR);
+    ~NetworkTypeSmooth() override = default;
 
     void const* getSource() const override;
 
@@ -437,15 +485,87 @@ public:
     void forceCheck() override;
     void forceUncheck() override;
 
-    float getCache() const;
+    [[nodiscard]] bool isUpdatable() const override;
+    void update(fge::DeltaTime const& deltaTime) override;
+    void resync() override;
+
+    T const& getCache() const;
     void setErrorRange(float range);
     float getErrorRange() const;
 
+    /**
+     * \brief Set the smooth factor
+     *
+     * An error is absorbed during (time between two network updates * factor).
+     * A greater factor better hides the network jitter but increases the delay of the value.
+     *
+     * \param factor The smooth factor, 1 is the minimal delay
+     */
+    void setSmoothFactor(float factor);
+    [[nodiscard]] float getSmoothFactor() const;
+
+    /**
+     * \brief Get the last received value
+     */
+    [[nodiscard]] T const& getTarget() const;
+    /**
+     * \brief Get the difference between the two last received values
+     *
+     * Useful to know the direction of a remote object.
+     */
+    [[nodiscard]] T const& getLastDisplacement() const;
+    /**
+     * \brief Check if the value is moving according to the network
+     *
+     * This stay \b true between two network updates, so it can be safely used to choose an animation.
+     *
+     * \return \b true if the last received values are different and if the value is still absorbing an error
+     * or if a new value is expected soon
+     */
+    [[nodiscard]] bool isMoving() const;
+    /**
+     * \brief Get the estimated time between two network updates
+     */
+    [[nodiscard]] std::chrono::duration<float> getUpdateInterval() const;
+
 private:
-    float g_typeCopy;
-    fge::DataAccessor<float> g_typeSource;
+    enum class States : uint8_t
+    {
+        EMPTY,     ///< Nothing is known, the next received value is directly applied
+        SYNCED,    ///< The source is synchronized but nothing has been received, the source is not touched
+        SMOOTHING, ///< The error is being absorbed
+        SETTLED    ///< The error have been absorbed
+    };
+
+    T g_typeCopy;
+    fge::DataAccessor<T> g_typeSource;
     float g_errorRange;
+    float g_smoothFactor;
+
+    T g_target;                                        ///< Last received value
+    T g_lastDisplacement{};                            ///< Difference between the two last received values
+    T g_error{};                                       ///< Error that still need to be absorbed
+    float g_errorTime{0.0f};                           ///< Remaining time to absorb the error (s)
+    float g_receiveTime{0.0f};                         ///< Time since the last received value (s)
+    float g_interval{FGE_NET_SMOOTH_DEFAULT_INTERVAL}; ///< Estimated time between two received values (s)
+    States g_state{States::EMPTY};
 };
+
+/**
+ * \brief A smooth network type for a vector2 float (useful for position)
+ * \ingroup network
+ */
+using NetworkTypeSmoothVec2Float = NetworkTypeSmooth<fge::Vector2f, SmoothLinearTraits<fge::Vector2f>>;
+/**
+ * \brief A smooth network type for a float, for an angle use NetworkTypeSmoothAngle
+ * \ingroup network
+ */
+using NetworkTypeSmoothFloat = NetworkTypeSmooth<float, SmoothLinearTraits<float>>;
+/**
+ * \brief A smooth network type for an angle in degree, always use the shortest turn (359 -> 1 is a turn of 2 degrees)
+ * \ingroup network
+ */
+using NetworkTypeSmoothAngle = NetworkTypeSmooth<float, SmoothAngleTraits>;
 
 /**
  * \class NetworkTypeProperty
@@ -745,6 +865,26 @@ public:
     void forceCheckClient(Identity const& id) const;
     void forceUncheckClient(Identity const& id) const;
 
+    /**
+     * \brief Update all network types that need it
+     *
+     * This does nothing if there is no updatable network type inside the container.
+     *
+     * \see NetworkTypeBase::update
+     * \param deltaTime The time since the last update
+     */
+    inline void update(fge::DeltaTime const& deltaTime) const
+    {
+        if (this->g_haveUpdatable)
+        {
+            this->updateAll(deltaTime);
+        }
+    }
+    /**
+     * \brief Call NetworkTypeBase::resync() on all network types
+     */
+    void resync() const;
+
     NetworkTypeBase* push(std::unique_ptr<NetworkTypeBase>&& newNet);
     template<class T, class... TArgs>
     T* push(TArgs&&... args)
@@ -778,6 +918,9 @@ public:
     void clearIgnoredClients();
 
 private:
+    void updateAll(fge::DeltaTime const& deltaTime) const;
+
+    bool g_haveUpdatable{false}; ///< \b true if at least one network type is updatable
     std::vector<std::unique_ptr<NetworkTypeBase>> g_data;
     std::unordered_set<Identity, IdentityHash> g_ignoredClients; ///< Set of clients that are ignored for the update
 };

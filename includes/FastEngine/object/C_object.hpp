@@ -332,6 +332,16 @@ public:
     NetSyncModes _netSyncMode{NetSyncModes::NETSYNC_DEFAULT}; ///< Tell a scene how the object must be synchronised
     net::Identity _netOwner{};                                ///< The owner of the object
 
+    enum NetControlFlags : uint8_t
+    {
+        NET_AUTO_UPDATE = 1 << 0, ///< The scene call _netList.update() before the update of the object
+
+        NET_DEFAULT = NET_AUTO_UPDATE
+    };
+    using NetControlFlags_t = std::underlying_type_t<NetControlFlags>;
+
+    NetControlFlags_t _netControlFlags{NET_DEFAULT}; ///< The control flags of the network types container
+
     //Child objects
 
     enum ChildrenControlFlags : uint8_t
