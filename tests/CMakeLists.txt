@@ -30,6 +30,8 @@ fge_add_test(fgeExtraStringTests test_fge_extra_string.cpp "${TESTS_DEPENDENCIES
 fge_add_test(fgeCallbackTests test_fge_callback.cpp "${TESTS_DEPENDENCIES}")
 fge_add_test(fgeTinyUtf8Tests test_fge_tinyutf8.cpp "${TESTS_DEPENDENCIES}")
 fge_add_test(fgeTinyUtf8NoExceptTests test_fge_tinyutf8_noexcept.cpp "${TESTS_DEPENDENCIES}")
+fge_add_test(fgeNetworkTypeSmoothTests test_fge_networkTypeSmooth.cpp "${FGE_SERVER_LIBS}")
+add_dependencies(fgeNetworkTypeSmoothTests FgeServerExeDeps)
 
 if (FGE_BUILD_EXTENSIONS)
     fge_add_test(fgeSignalsTests test_fge_signals.cpp "${TESTS_DEPENDENCIES};${PROJECT_NAME}::Signals")
