@@ -57,6 +57,10 @@ void GuiElementContext::keepAlive(fge::ObjectDataShared const& object) const
 {
     if (this->g_keepAliveObject && object)
     {
+        if (auto parent = object->getParent().lock())
+        {
+            this->g_keepAliveObject->push_back(parent);
+        }
         this->g_keepAliveObject->push_back(object);
     }
 }
@@ -64,6 +68,10 @@ void GuiElementContext::keepAlive(fge::ObjectDataShared&& object) const
 {
     if (this->g_keepAliveObject && object)
     {
+        if (auto parent = object->getParent().lock())
+        {
+            this->g_keepAliveObject->push_back(parent);
+        }
         this->g_keepAliveObject->push_back(std::move(object));
     }
 }

@@ -51,7 +51,7 @@ public:
      * This method copy only :
      * - mouseGuiPosition
      * - mousePosition
-     * - handler only if handler is nullptr,
+     * - handler only if handler parameter is nullptr,
      * - keepAliveObject from the context in priority, else the handler
      *
      * \param handler \b nullptr or a new handler
@@ -62,12 +62,14 @@ public:
     ~GuiElementContext() = default;
 
     /**
-     * \brief Verify if the priority of the element is higher than the given element
+     * \brief Verify if the priority of the element is higher than the current element
      *
-     * If the provided element is null, the function will assume that the element is the highest priority.
+     * The provided element should never be null, otherwise it will just return \b false.
+     *
+     * If the current prioritized element is b null, the function will assume that the element is the highest priority.
      *
      * \param element The element to compare with
-     * \return \b true if the priority of the element is higher than the given element, \b false otherwise
+     * \return \b true if the priority of the element is higher than the current element, \b false otherwise
      */
     [[nodiscard]] bool verifyPriority(fge::GuiElement const* element) const;
 
@@ -180,7 +182,7 @@ public:
     /**
      * \brief Check if this GuiElement is recursive
      *
-     * A gui element is recursive if it handle others GuiElements.
+     * A gui element is recursive if it handles others GuiElements.
      *
      * \return \b true if it is recursive, \b false otherwise
      */
@@ -211,26 +213,6 @@ public:
      * \return The priority of the element
      */
     [[nodiscard]] fge::GuiElement::Priority getPriority() const { return this->_g_priority; }
-    /**
-     * \brief Verify if the priority of the element is higher than the given element
-     *
-     * If the provided element is null, the function will assume that the element is the highest priority.
-     *
-     * \param element The element to compare with
-     * \return \b true if the priority of the element is higher than the given element, \b false otherwise
-     */
-    /*[[nodiscard]] bool verifyPriority(fge::GuiElement* element) const
-    {
-        if (element == nullptr)
-        {
-            return true;
-        }
-        if (this->_g_priority > element->getPriority())
-        {
-            return true;
-        }
-        return false;
-    }*/
 
     /**
      * \brief Function called to verify if the element is hovered by the mouse
