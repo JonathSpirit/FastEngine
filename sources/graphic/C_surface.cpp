@@ -324,7 +324,9 @@ void Surface::shear(float angle, ShearBaseSides side)
     *this = std::move(shearedSurface);
 }
 
-bool Surface::blitSurface(Surface const& src, std::optional<SDL_Rect> const& srcRect, std::optional<SDL_Rect>& dstRect)
+bool Surface::blitSurface(Surface const& src,
+                          std::optional<SDL_Rect> const& srcRect,
+                          std::optional<SDL_Rect> const& dstRect)
 {
     if (this->g_surface == nullptr)
     {

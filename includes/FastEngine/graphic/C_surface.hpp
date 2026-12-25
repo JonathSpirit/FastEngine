@@ -126,7 +126,8 @@ public:
      * \param dstRect The destination rectangle
      * \return true if the blit was successful
      */
-    bool blitSurface(Surface const& src, std::optional<SDL_Rect> const& srcRect, std::optional<SDL_Rect>& dstRect);
+    bool
+    blitSurface(Surface const& src, std::optional<SDL_Rect> const& srcRect, std::optional<SDL_Rect> const& dstRect);
 
     /**
      * \brief Fill a rectangle section of the surface with a color
