@@ -45,6 +45,7 @@ ObjWindow::ObjWindow(ObjWindow const& r) :
         fge::Object(r),
         fge::Subscriber(r),
 
+        _windowView(std::make_shared<fge::View>(*r._windowView)),
         g_movingWindowFlag(false),
         g_resizeWindowFlag(false),
         g_size(r.g_size),
@@ -126,7 +127,11 @@ void ObjWindow::first(fge::Scene& scene)
 
     this->_windowScene._properties.setProperty(FGE_OBJWINDOW_SCENE_PARENT_PROPERTY, this);
     this->_windowScene.setLinkedRenderTarget(scene.getLinkedRenderTarget());
-    this->_windowView = std::make_shared<fge::View>();
+
+    if (!this->_windowView)
+    {
+        this->_windowView = std::make_shared<fge::View>();
+    }
     this->_windowScene.setOwnView(this->_windowView);
 
     //Call "first" on pre-existent objects (copied from another scene)
@@ -249,6 +254,11 @@ void ObjWindow::setHeight(float height)
 }
 void ObjWindow::setSize(fge::Vector2f const& size)
 {
+    if (this->g_guiElementHandler == nullptr)
+    {
+        return;
+    }
+
     fge::RenderTarget const& renderTarget = this->g_guiElementHandler->getRenderTarget();
 
     this->g_size.x = std::clamp(size.x, static_cast<float>(this->g_textureWindowResize.getTextureSize().x * 3),
@@ -413,6 +423,11 @@ void ObjWindow::onMouseButtonReleased([[maybe_unused]] fge::Event const& evt, SD
 }
 void ObjWindow::onMouseMoved([[maybe_unused]] fge::Event const& evt, SDL_MouseMotionEvent const& arg)
 {
+    if (this->g_guiElementHandler == nullptr)
+    {
+        return;
+    }
+
     if (this->g_movingWindowFlag)
     {
         fge::RenderTarget const& renderTarget = this->g_guiElementHandler->getRenderTarget();

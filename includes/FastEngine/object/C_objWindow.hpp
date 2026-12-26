@@ -104,7 +104,7 @@ public:
 
     fge::Scene _windowScene;
     fge::GuiElementHandler _windowHandler;
-    mutable std::shared_ptr<fge::View> _windowView;
+    mutable std::shared_ptr<fge::View> _windowView{std::make_shared<fge::View>()};
 
     fge::CallbackHandler<fge::ObjWindow&> _onWindowClose;
 
