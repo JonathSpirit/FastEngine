@@ -7,21 +7,20 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     
     steps:
     - uses: actions/checkout@v7
       with:
         submodules: 'false'
     
-    - name: Updating clang (clang-format)
+    - name: Install clang-format 18
       shell: bash
       run: |
-        sudo add-apt-repository 'deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-18 main' && \
-        wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc && \
-        sudo apt-mark hold grub-efi-amd64-signed && sudo apt-get update --fix-missing && sudo apt-get upgrade && sudo apt-get install clang-format-18 && \
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends clang-format-18
         sudo update-alternatives --install /usr/bin/clang-format clang-format /usr/bin/clang-format-18 1000
-      
+    
     - name: Check clang-format version
       shell: bash
       run: clang-format --version
