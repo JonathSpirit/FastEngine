@@ -119,7 +119,7 @@ AddCmakeDependency(SDL3
 
 AddCmakeDependency(SDL3_image
         https://github.com/libsdl-org/SDL_image.git
-        release-3.4.8
+        release-3.4.10
         ON
         "-DSDLIMAGE_AVIF=OFF -DSDLIMAGE_SAMPLES=OFF -DSDLIMAGE_DEPS_SHARED=OFF -DSDLIMAGE_VENDORED=ON -DCMAKE_PREFIX_PATH=${CMAKE_CURRENT_BINARY_DIR}/libs/SDL3"
         "")
@@ -167,7 +167,7 @@ AddCmakeDependency(VulkanMemoryAllocator
 
 AddCmakeDependency(glslang
         https://github.com/KhronosGroup/glslang.git
-        16.6.0
+        16.7.0
         OFF
         "-DBUILD_TESTING=OFF -DENABLE_OPT=OFF -DENABLE_GLSLANG_BINARIES=OFF"
         "")
