@@ -404,6 +404,7 @@ private:
     using CalleeList = std::vector<CalleeData>;
 
     CalleeList g_callees;
+    std::size_t g_currentCallIndex{std::numeric_limits<std::size_t>::max()};
 
     mutable std::recursive_mutex g_mutex;
 };
@@ -553,6 +554,7 @@ private:
     };
 
     CalleeData g_callee{nullptr, nullptr};
+    bool g_modified{false};
 
     mutable std::recursive_mutex g_mutex;
 };

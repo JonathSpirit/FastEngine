@@ -112,13 +112,13 @@ fge::CallbackBase<void, Types...>* CallbackHandler<Types...>::add(CalleePtr&& ca
     this->attach(subscriber);
 
     //Search for a "mark for deletion" callee and replace it with the new one
-    for (auto& callee: this->g_callees)
+    for (std::size_t i = 0; i < this->g_callees.size(); ++i)
     {
-        if (callee._markedForDeletion)
+        auto& callee = this->g_callees[i];
+        if (callee._markedForDeletion && this->g_currentCallIndex != i)
         {
-            //TODO: _markedForDeletion has been added in order to avoid undefined behavior when a callback remove itself
-            // while being called. But here we do the same mistake, we replace a callee that could be called at the same time.
-            // We need a better solution.
+            //Callee can be added during a call. If it's added after the current call index,
+            //the just added callee will be called. Is this a problem ?
             callee._f = std::move(callback);
             callee._subscriber = subscriber;
             callee._markedForDeletion = false;
@@ -237,12 +237,14 @@ void CallbackHandler<Types...>::call(Types... args)
             eraseCount = 0;
         }
 
+        this->g_currentCallIndex = i;
         this->g_callees[i]._f->call(std::forward<Types>(args)...);
 
         //While calling, the callee can remove itself or others
         //Every erased callee is flagged (mark for deletion)
         //In order to avoid calling something that is not valid anymore
     }
+    this->g_currentCallIndex = std::numeric_limits<std::size_t>::max();
 }
 
 template<class... Types>
@@ -285,6 +287,7 @@ void UniqueCallbackHandler<Types...>::clear()
     std::scoped_lock<std::recursive_mutex> const lck(this->g_mutex);
     this->g_callee._f = nullptr;
     this->g_callee._subscriber = nullptr;
+    this->g_modified = true;
 }
 
 template<class... Types>
@@ -301,6 +304,7 @@ fge::CallbackBase<void, Types...>* UniqueCallbackHandler<Types...>::set(CalleePt
 
     this->g_callee._f = std::move(callback);
     this->g_callee._subscriber = subscriber;
+    this->g_modified = true;
     return this->g_callee._f.get();
 }
 template<class... Types>
@@ -340,6 +344,7 @@ void UniqueCallbackHandler<Types...>::delPtr(void* ptr)
         this->detachOnce(this->g_callee._subscriber);
         this->g_callee._f = nullptr;
         this->g_callee._subscriber = nullptr;
+        this->g_modified = true;
     }
 }
 template<class... Types>
@@ -352,6 +357,7 @@ void UniqueCallbackHandler<Types...>::delSub(fge::Subscriber* subscriber)
         this->detachOnce(this->g_callee._subscriber);
         this->g_callee._f = nullptr;
         this->g_callee._subscriber = nullptr;
+        this->g_modified = true;
     }
 }
 template<class... Types>
@@ -364,6 +370,7 @@ void UniqueCallbackHandler<Types...>::del(fge::CallbackBase<Types...>* callback)
         this->detachOnce(this->g_callee._subscriber);
         this->g_callee._f = nullptr;
         this->g_callee._subscriber = nullptr;
+        this->g_modified = true;
     }
 }
 
@@ -377,14 +384,13 @@ void UniqueCallbackHandler<Types...>::call(Types... args)
         return;
     }
 
-    auto unique = std::move(this->g_callee._f);
+    this->g_modified = false;
+    auto unique{std::move(this->g_callee._f)};
     unique->call(std::forward<Types>(args)...);
-    this->g_callee._f = std::move(unique);
-
-    //TODO :
-    // While calling, the callee can remove itself
-    // So we move the unique pointer in order to keep the callee alive during the call
-    // They should be a better solution
+    if (!this->g_modified)
+    {
+        this->g_callee._f = std::move(unique);
+    }
 }
 
 template<class... Types>
@@ -395,6 +401,7 @@ void UniqueCallbackHandler<Types...>::onDetach(fge::Subscriber* subscriber)
     {
         this->g_callee._f = nullptr;
         this->g_callee._subscriber = nullptr;
+        this->g_modified = true;
     }
 }
 
