@@ -91,7 +91,7 @@ AddCmakeDependency(fmt
 
 AddCmakeDependency(lz4
         https://github.com/lz4/lz4.git
-        v1.11.1
+        v1.12.0
         OFF
         "-DLZ4_BUILD_CLI=OFF -DLZ4_BUILD_LEGACY_LZ4C=OFF"
         "build/cmake")
@@ -112,9 +112,9 @@ AddCmakeDependency(freetype
 
 AddCmakeDependency(SDL3
         https://github.com/libsdl-org/SDL.git
-        release-3.4.20
+        release-3.4.22
         ON
-        "-DSDL_TESTS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON"
+        "-DSDL_TESTS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DSDL_GPU=OFF -DSDL_RENDER=OFF"
         "")
 
 AddCmakeDependency(SDL3_image
