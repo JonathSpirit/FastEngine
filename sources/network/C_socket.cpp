@@ -462,8 +462,9 @@ Socket::Errors Socket::setIpv6Only(bool mode)
 Socket::Errors Socket::setDontFragment(bool mode)
 {
 #ifdef _WIN32
-    char const optval = mode ? 1 : 0;
-    if (setsockopt(this->g_socket, IPPROTO_IP, IP_DONTFRAGMENT, &optval, sizeof(optval)) == _FGE_SOCKET_ERROR)
+    DWORD const optval = mode ? 1 : 0;
+    if (setsockopt(this->g_socket, IPPROTO_IP, IP_DONTFRAGMENT, reinterpret_cast<char const*>(&optval),
+                   sizeof(optval)) == _FGE_SOCKET_ERROR)
     {
         return NormalizeError();
     }
@@ -477,7 +478,7 @@ Socket::Errors Socket::setDontFragment(bool mode)
     }
     return Errors::ERR_NOERROR;
     #else
-    char const optval = mode ? IP_PMTUDISC_DO : IP_PMTUDISC_DONT;
+    int const optval = mode ? IP_PMTUDISC_DO : IP_PMTUDISC_DONT;
     if (setsockopt(this->g_socket, IPPROTO_IP, IP_MTU_DISCOVER, &optval, sizeof(optval)) == _FGE_SOCKET_ERROR)
     {
         return NormalizeError();
