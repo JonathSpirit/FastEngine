@@ -16,6 +16,7 @@
 
 #include "FastEngine/network/C_server.hpp"
 #include "FastEngine/C_alloca.hpp"
+#include "FastEngine/C_compressorLZ4.hpp"
 #include "FastEngine/manager/network_manager.hpp"
 #include "private/fge_crypt.hpp"
 #include "private/fge_debug.hpp"
@@ -371,6 +372,40 @@ FluxProcessResults ServerNetFluxUdp::process(ClientSharedPtr& refClient, Receive
         return FluxProcessResults::INTERNALLY_DISCARDED;
     }
 
+    //Check if the packet is a fragment TODO: maybe do this in the reception thread ?
+    if (packet->isFragmented())
+    {
+        //Fragments are forbidden
+        if (!status.isFragmentationAllowed())
+        {
+            FGE_DEBUG_PRINT("Fragment received before it is allowed, discarding it");
+            return FluxProcessResults::INTERNALLY_DISCARDED;
+        }
+
+        auto const identity = packet->getIdentity();
+        auto const result = refClient->_context._defragmentation.process(std::move(packet));
+        if (result._result == PacketDefragmentation::Results::RETRIEVABLE)
+        {
+            packet = refClient->_context._defragmentation.retrieve(result._id, identity);
+        }
+        else
+        {
+            return FluxProcessResults::INTERNALLY_HANDLED;
+        }
+
+        if (!packet || !packet->haveCorrectHeader() || packet->isFragmented())
+        {
+            return FluxProcessResults::INTERNALLY_DISCARDED;
+        }
+
+        //The packet is compressed before being fragmented, so it can only be decompressed now
+        CompressorLZ4 compressor;
+        if (!packet->decompress(compressor))
+        {
+            return FluxProcessResults::INTERNALLY_DISCARDED;
+        }
+    }
+
     //Checking commands
     {
         auto& commands = refClient->_context._commands;
@@ -392,26 +427,6 @@ FluxProcessResults ServerNetFluxUdp::process(ClientSharedPtr& refClient, Receive
         //We can't allow an unknown packet at this point
         //TODO: error handler class
         return FluxProcessResults::INTERNALLY_DISCARDED;
-    }
-
-    //Check if the packet is a fragment
-    if (packet->isFragmented())
-    {
-        auto const identity = packet->getIdentity();
-        auto const result = refClient->_context._defragmentation.process(std::move(packet));
-        if (result._result == PacketDefragmentation::Results::RETRIEVABLE)
-        {
-            packet = refClient->_context._defragmentation.retrieve(result._id, identity);
-        }
-        else
-        {
-            return FluxProcessResults::INTERNALLY_HANDLED;
-        }
-
-        if (!packet->haveCorrectHeader())
-        {
-            return FluxProcessResults::INTERNALLY_DISCARDED;
-        }
     }
 
     //Check if the client is in an MTU discovered state
