@@ -259,7 +259,7 @@ Client network status (`ClientStatus::NetworkStatus`):
 | `CONNECTED` | engine | DTLS ready, user packets are delivered. |
 | `AUTHENTICATED` | **user** | Free for the application, e.g. after a login packet. Set it only once `CONNECTED` (packets stay encrypted). |
 | `DISCONNECTED` | engine | Disconnect packet received or `Client::disconnect()` called. |
-| `TIMEOUT` | engine | No packet before the status timeout (2 s while connecting, 6 s once connected by default). |
+| `TIMEOUT` | engine | No packet before the status timeout (5.2 s during the MTU discovery, then 2 s while connecting and 6 s once connected by default). |
 
 Disconnection uses `ClientSideNetUdp::disconnect()` (a `NetDisconnectCommand`) or a
 `NET_INTERNAL_ID_DISCONNECT` packet sent with `Client::disconnect()`.
@@ -540,6 +540,7 @@ A complete working example is available in `examples/clientServerLifeSimulator_0
 | `FGE_NET_CMD_UPDATE_TICK_MS` | 30 ms | Net commands update tick. |
 | `FGE_NET_CONNECT_TIMEOUT_MS` | 1000 ms | Connect command timeout. |
 | `FGE_NET_MTU_TIMEOUT_MS` / `FGE_NET_MTU_TRY_COUNT` | 400 ms / 12 | MTU discovery. |
+| `FGE_NET_MTU_DISCOVERY_TIMEOUT_MS` | 5.2 s | Time given to the other side to finish its MTU discovery. |
 | `FGE_NET_STATUS_DEFAULT_TIMEOUT` | 2000 ms | Client timeout while connecting. |
 | `FGE_NET_STATUS_DEFAULT_CONNECTED_TIMEOUT` | 6000 ms | Client timeout once connected. |
 | `FGE_NET_DEFAULT_RETURN_PACKET_RATE` | 500 ms | Return packet rate. |

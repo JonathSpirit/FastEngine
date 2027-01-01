@@ -553,7 +553,7 @@ FluxProcessResults ServerNetFluxUdp::processUnknownClient(ClientSharedPtr& refCl
         //Handshake accepted, we create the client
         refClient = std::make_shared<Client>();
         refClient->getStatus().setNetworkStatus(ClientStatus::NetworkStatus::ACKNOWLEDGED);
-        refClient->getStatus().setTimeout(FGE_NET_STATUS_DEFAULT_TIMEOUT);
+        refClient->getStatus().setTimeout(FGE_NET_MTU_DISCOVERY_TIMEOUT_MS);
 
         //Create crypt context
         if (!CryptServerCreate(this->g_server->getCryptContext(), refClient->getCryptInfo()))
