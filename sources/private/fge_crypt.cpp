@@ -22,6 +22,13 @@
 
 #include "private/fge_debug.hpp"
 
+//DTLS 1.3 is only available since OpenSSL 4.1, older versions are limited to DTLS 1.2
+#ifdef DTLS1_3_VERSION
+    #define FGE_PRIV_CRYPT_MAX_DTLS_VERSION DTLS1_3_VERSION
+#else
+    #define FGE_PRIV_CRYPT_MAX_DTLS_VERSION DTLS1_2_VERSION
+#endif
+
 namespace fge::priv
 {
 
@@ -123,6 +130,11 @@ bool CryptClientInit(void*& ctx)
         ERR_print_errors_fp(stderr);
         return false;
     }
+    if (SSL_CTX_set_max_proto_version(static_cast<SSL_CTX*>(ctx), FGE_PRIV_CRYPT_MAX_DTLS_VERSION) != 1)
+    {
+        ERR_print_errors_fp(stderr);
+        return false;
+    }
     SSL_CTX_set_options(static_cast<SSL_CTX*>(ctx), SSL_OP_NO_QUERY_MTU);
     SSL_CTX_set_options(static_cast<SSL_CTX*>(ctx), SSL_OP_NO_COMPRESSION);
     SSL_CTX_set_options(static_cast<SSL_CTX*>(ctx), SSL_OP_NO_RENEGOTIATION);
@@ -180,6 +192,11 @@ bool CryptServerInit(void*& ctx)
     auto const* method = DTLS_server_method();
     ctx = SSL_CTX_new(method);
     if (ctx == nullptr)
+    {
+        ERR_print_errors_fp(stderr);
+        return false;
+    }
+    if (SSL_CTX_set_max_proto_version(static_cast<SSL_CTX*>(ctx), FGE_PRIV_CRYPT_MAX_DTLS_VERSION) != 1)
     {
         ERR_print_errors_fp(stderr);
         return false;

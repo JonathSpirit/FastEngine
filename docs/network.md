@@ -13,7 +13,8 @@ All classes live in the `fge::net` namespace (`includes/FastEngine/network`, `so
 | **Flux** | Queue of received packets with its own client list, processed by one user thread. |
 | **Default flux** | The only flux that accepts new clients, and the fallback for unclaimed packets. |
 | **Net command** | Internal state machine run per client: connect, MTU discovery, disconnect. |
-| **MTU** | Biggest datagram size between two peers. Bigger packets are fragmented. |
+| **Path MTU** (`PathMTU`) | Biggest **IP packet** between two peers, IP and UDP headers **included** (1500 for ethernet). |
+| **UDP payload size** (`UdpPayloadSize`) | Biggest data size given to the socket, headers **excluded** (1472 for a 1500 MTU in IPv4, 1452 in IPv6). Bigger packets are fragmented. |
 | **Counter / reordered counter** | Per-packet sequence numbers used to detect lost, old and out of order packets. |
 | **Realm** | "Generation" of the synchronized state. Older realm packets are ignored by the client. |
 | **Return packet** | Packet sent periodically by the client: return events, latency data and acknowledgments. |
@@ -258,7 +259,7 @@ Client network status (`ClientStatus::NetworkStatus`):
 | `CONNECTED` | engine | DTLS ready, user packets are delivered. |
 | `AUTHENTICATED` | **user** | Free for the application, e.g. after a login packet. Set it only once `CONNECTED` (packets stay encrypted). |
 | `DISCONNECTED` | engine | Disconnect packet received or `Client::disconnect()` called. |
-| `TIMEOUT` | engine | No packet before the status timeout (2 s while connecting, 6 s once connected by default). |
+| `TIMEOUT` | engine | No packet before the status timeout (5.2 s during the MTU discovery, then 2 s while connecting and 6 s once connected by default). |
 
 Disconnection uses `ClientSideNetUdp::disconnect()` (a `NetDisconnectCommand`) or a
 `NET_INTERNAL_ID_DISCONNECT` packet sent with `Client::disconnect()`.
@@ -399,9 +400,18 @@ packet count. When it reaches the threshold (15 by default), `Client::_onThresho
 
 ### Fragmentation
 
-Packets bigger than the client MTU are split by the transmission thread into
+Packets that don't fit in the UDP payload of the path MTU are split by the transmission thread into
 `NET_INTERNAL_ID_FRAGMENTED_PACKET` fragments, and rebuilt by `PacketDefragmentation` on the other side.
 Use `doNotFragment()` to disable it for a specific packet.
+
+The path MTU contains the IP and UDP headers, so it must never be compared with `Packet::getDataSize()`.
+`PathMTU` and `UdpPayloadSize` are distinct types without implicit conversion, and
+`PathMTU::toUdpPayloadSize()` is the only way to go from one to the other. `ProtocolPacket::fragment()` also
+reserves `FGE_NET_CRYPT_RECORD_OVERHEAD` bytes when the packet is going to be encrypted.
+
+Fragments are refused by both sides until the status is `MTU_DISCOVERED`. IP fragmentation is always
+forbidden on IPv4 sockets (`Socket::setDontFragment()`), so a packet that is too big is lost instead of being silently
+split by the system, which is what the MTU discovery relies on.
 
 <a id="realms"></a>
 ## Realms
@@ -530,6 +540,7 @@ A complete working example is available in `examples/clientServerLifeSimulator_0
 | `FGE_NET_CMD_UPDATE_TICK_MS` | 30 ms | Net commands update tick. |
 | `FGE_NET_CONNECT_TIMEOUT_MS` | 1000 ms | Connect command timeout. |
 | `FGE_NET_MTU_TIMEOUT_MS` / `FGE_NET_MTU_TRY_COUNT` | 400 ms / 12 | MTU discovery. |
+| `FGE_NET_MTU_DISCOVERY_TIMEOUT_MS` | 5.2 s | Time given to the other side to finish its MTU discovery. |
 | `FGE_NET_STATUS_DEFAULT_TIMEOUT` | 2000 ms | Client timeout while connecting. |
 | `FGE_NET_STATUS_DEFAULT_CONNECTED_TIMEOUT` | 6000 ms | Client timeout once connected. |
 | `FGE_NET_DEFAULT_RETURN_PACKET_RATE` | 500 ms | Return packet rate. |

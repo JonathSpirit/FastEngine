@@ -60,6 +60,13 @@ bool ServerSideNetUdp::start(Port bindPort, IpAddress const& bindIp, IpAddress::
     this->g_socket.setAddressType(addressType);
     if (this->g_socket.bind(bindPort, bindIp) == Socket::Errors::ERR_NOERROR)
     {
+        //IP fragmentation must stay forbidden, otherwise the MTU discovery can't detect a packet that is too big
+        if (this->g_socket.getAddressType() == IpAddress::Types::Ipv4 &&
+            this->g_socket.setDontFragment(true) != Socket::Errors::ERR_NOERROR)
+        {
+            FGE_DEBUG_PRINT("Can't forbid the IP fragmentation, MTU discovery may be wrong");
+        }
+
         if (!CryptServerInit(this->g_crypt_ctx))
         {
             this->g_socket.close();
@@ -407,15 +414,16 @@ void ServerSideNetUdp::threadTransmission()
                 if (!transmissionPacket->isFragmented() &&
                     !transmissionPacket->checkFlags(FGE_NET_HEADER_DO_NOT_FRAGMENT_FLAG))
                 {
-                    auto const mtu = client->getMTU();
+                    auto const mtu = client->getPathMTU();
 
                     //Packet is not fragmented, we have to check is size
-                    if (mtu == 0)
+                    if (!mtu.isKnown())
                     { //We don't know the MTU yet
                         goto mtu_check_skip;
                     }
 
-                    auto fragments = transmissionPacket->fragment(mtu);
+                    auto fragments =
+                            transmissionPacket->fragment(mtu.toUdpPayloadSize(this->g_socket.getAddressType()));
 #ifdef FGE_ENABLE_PACKET_DEBUG_VERBOSE
                     auto const fragmentCount = fragments.size();
                     if (fragmentCount > 1)

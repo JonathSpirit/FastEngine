@@ -38,6 +38,8 @@
     }
 #define FGE_NET_MTU_TRY_COUNT 12
 #define FGE_NET_MTU_MIN_INTERVAL 16
+//Worst case duration of a complete MTU discovery, every test that is too big is a timeout
+#define FGE_NET_MTU_DISCOVERY_TIMEOUT_MS (FGE_NET_MTU_TIMEOUT_MS * (FGE_NET_MTU_TRY_COUNT + 1))
 
 #define FGE_NET_CONNECT_TIMEOUT_MS                                                                                     \
     std::chrono::milliseconds                                                                                          \
@@ -128,18 +130,26 @@ public:
                         std::chrono::milliseconds deltaTime) override;
     void onReceive(std::unique_ptr<ProtocolPacket>& packet, IpAddress::Types addressType, Client& client) override;
 
-    [[nodiscard]] inline std::future<uint16_t> get_future() { return this->g_promise.get_future(); }
+    [[nodiscard]] inline std::future<PathMTU> get_future() { return this->g_promise.get_future(); }
 
     [[nodiscard]] inline std::chrono::milliseconds getTimeoutTarget() const override { return FGE_NET_MTU_TIMEOUT_MS; }
 
 private:
     [[nodiscard]] NetCommandResults timeout(Client& client) override;
 
-    std::promise<uint16_t> g_promise;
+    /**
+     * \brief Prepare the next MTU to test
+     *
+     * \return \b false if the discovery is done, the result is then g_currentMTU
+     */
+    [[nodiscard]] bool prepareNextTest();
+
+    std::promise<PathMTU> g_promise;
+    //All of these are path MTU (IP packet sizes, headers included)
     uint16_t g_currentMTU{0};
     uint16_t g_targetMTU{0};
     uint16_t g_maximumMTU{0};
-    uint16_t g_intervalMTU{0};
+    uint16_t g_tooBigMTU{0}; ///< Smallest MTU that failed, 0 if none
     std::size_t g_tryCount{0};
     enum class States
     {
@@ -172,7 +182,9 @@ public:
 
     [[nodiscard]] inline std::chrono::milliseconds getTimeoutTarget() const override
     {
-        return FGE_NET_CONNECT_TIMEOUT_MS;
+        //The other side can still be busy with its own MTU discovery
+        return this->g_state == States::WAITING_SERVER_FINAL_MTU ? FGE_NET_MTU_DISCOVERY_TIMEOUT_MS
+                                                                 : FGE_NET_CONNECT_TIMEOUT_MS;
     }
 
 private:
@@ -193,7 +205,7 @@ private:
         CONNECTED
     } g_state{States::TRANSMIT_FGE_HANDSHAKE};
     bool g_mtuTested{false};
-    std::future<uint16_t> g_mtuFuture;
+    std::future<PathMTU> g_mtuFuture;
     std::string g_versioningString;
 };
 
@@ -215,7 +227,9 @@ public:
 
     [[nodiscard]] inline std::chrono::milliseconds getTimeoutTarget() const override
     {
-        return FGE_NET_CONNECT_TIMEOUT_MS;
+        //The other side can still be busy with its own MTU discovery
+        return this->g_state == States::WAITING_CLIENT_FINAL_MTU ? FGE_NET_MTU_DISCOVERY_TIMEOUT_MS
+                                                                 : FGE_NET_CONNECT_TIMEOUT_MS;
     }
 
 private:
@@ -235,7 +249,7 @@ private:
         CONNECTED
     } g_state{States::LOOKUP_MTU};
 
-    std::future<uint16_t> g_mtuFuture;
+    std::future<PathMTU> g_mtuFuture;
     NetMTUCommand g_mtuCommand{this->_g_commandQueue};
 };
 

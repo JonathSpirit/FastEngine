@@ -19,6 +19,7 @@
 
 #include "FastEngine/fge_extern.hpp"
 #include "FastEngine/network/C_identity.hpp"
+#include "FastEngine/network/C_mtu.hpp"
 #include "FastEngine/network/C_packet.hpp"
 #include <memory>
 #include <optional>
@@ -53,6 +54,10 @@
                             static_cast<float>(_serverTickRate)) +                                                     \
       1) *                                                                                                             \
      2)
+
+//Bytes reserved for the DTLS record (header, nonce, tag, ...) that is added to a packet when it is encrypted.
+//DTLS 1.2 with AES-GCM needs 37 bytes and DTLS 1.3 needs less, we keep some margin.
+#define FGE_NET_CRYPT_RECORD_OVERHEAD 64
 
 #define FGE_NET_HANDSHAKE_STRING "FGE:HANDSHAKE:AZCgMVg4d4Sl2xYvZcqXqljIOqSrKX6H"
 
@@ -227,7 +232,15 @@ public:
     inline std::size_t getFluxIndex() const;
     inline std::size_t bumpFluxIndex(std::size_t fluxSize);
 
-    [[nodiscard]] std::vector<std::unique_ptr<ProtocolPacket>> fragment(uint16_t mtu) const;
+    /**
+     * \brief Split the packet into fragments that fit inside a UDP datagram
+     *
+     * If the packet is marked for encryption, the size of the DTLS record overhead is also reserved.
+     *
+     * \param maxPayloadSize The biggest UDP payload allowed, see PathMTU::toUdpPayloadSize()
+     * \return The fragments, or only a copy of the packet if it doesn't need to be fragmented
+     */
+    [[nodiscard]] std::vector<std::unique_ptr<ProtocolPacket>> fragment(UdpPayloadSize maxPayloadSize) const;
 
 private:
     Identity g_identity{};
@@ -286,7 +299,7 @@ struct InternalFragmentedPacketData
     uint8_t _fragmentTotal;
 };
 
-class PacketDefragmentation
+class FGE_API PacketDefragmentation
 {
 public:
     PacketDefragmentation() = default;

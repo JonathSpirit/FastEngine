@@ -110,21 +110,11 @@ void NetMTUCommand::internalUpdate(TransmitPacketPtr& buffPacket,
         buffPacket = CreatePacket(NET_INTERNAL_ID_MTU_TEST);
         auto const currentSize = buffPacket->doNotDiscard().doNotReorder().doNotFragment().packet().getDataSize();
 
-        auto const extraHeader =
-                (addressType == IpAddress::Types::Ipv4 ? FGE_SOCKET_IPV4_HEADER_SIZE : FGE_SOCKET_IPV6_HEADER_SIZE) +
-                FGE_SOCKET_UDP_HEADER_SIZE;
-
         FGE_DEBUG_PRINT("MTU: discover: current try count: {}", this->g_tryCount);
 
         --this->g_tryCount;
-        if (this->g_tryCount == 0 && this->g_currentMTU == 0)
-        {
-            FGE_DEBUG_PRINT("MTU: discover: last try");
-            //Last try
-            this->g_targetMTU =
-                    addressType == IpAddress::Types::Ipv4 ? FGE_SOCKET_IPV4_MIN_MTU : FGE_SOCKET_IPV6_MIN_MTU;
-        }
-        buffPacket->append(this->g_targetMTU - currentSize - extraHeader);
+        //The test must use the exact same limit as the one used later by ProtocolPacket::fragment()
+        buffPacket->append(PathMTU{this->g_targetMTU}.toUdpPayloadSize(addressType).bytes() - currentSize);
 
 #ifdef FGE_DEF_DEBUG
         auto const packetSize = buffPacket->getDataSize();
@@ -157,7 +147,7 @@ void NetMTUCommand::onReceive(std::unique_ptr<ProtocolPacket>& packet,
             {
                 //Invalid packet
                 FGE_DEBUG_PRINT("MTU: Invalid packet");
-                this->g_promise.set_value(0);
+                this->g_promise.set_value(PathMTU{});
                 this->markAsFailed();
                 return;
             }
@@ -183,7 +173,7 @@ void NetMTUCommand::onReceive(std::unique_ptr<ProtocolPacket>& packet,
             if (this->g_currentMTU == this->g_maximumMTU)
             {
                 FGE_DEBUG_PRINT("MTU: currentMTU == maximumMTU");
-                this->g_promise.set_value(this->g_currentMTU);
+                this->g_promise.set_value(PathMTU{this->g_currentMTU});
                 this->markAsSucceeded();
                 return;
             }
@@ -198,19 +188,10 @@ void NetMTUCommand::onReceive(std::unique_ptr<ProtocolPacket>& packet,
             }
             else
             {
-                std::size_t const diff = this->g_maximumMTU - this->g_currentMTU;
-                if (diff < FGE_NET_MTU_MIN_INTERVAL)
-                {
-                    this->g_tryCount = 1;
-                }
-                else
-                {
-                    this->g_tryCount = FGE_NET_MTU_TRY_COUNT;
-                    this->g_intervalMTU = diff / 2;
-                }
+                this->g_tryCount = FGE_NET_MTU_TRY_COUNT;
             }
 
-            FGE_DEBUG_PRINT("MTU: currentMTU: {}, interval: {}", this->g_currentMTU, this->g_intervalMTU);
+            FGE_DEBUG_PRINT("MTU: currentMTU: {}", this->g_currentMTU);
 
             this->resetTimeout();
             this->g_state = States::DISCOVER;
@@ -224,31 +205,12 @@ void NetMTUCommand::onReceive(std::unique_ptr<ProtocolPacket>& packet,
 
             this->g_currentMTU = this->g_targetMTU;
 
-            if (this->g_tryCount == 0 || this->g_currentMTU == this->g_maximumMTU)
+            if (!this->prepareNextTest())
             {
-                FGE_DEBUG_PRINT(this->g_currentMTU == 0 ? "MTU: discovery failed" : "MTU: discovery ok");
-                this->g_promise.set_value(this->g_currentMTU);
-                if (this->g_currentMTU == 0)
-                {
-                    this->markAsFailed();
-                }
-                else
-                {
-                    this->markAsSucceeded();
-                }
-                return;
+                FGE_DEBUG_PRINT("MTU: discovery ok");
+                this->g_promise.set_value(PathMTU{this->g_currentMTU});
+                this->markAsSucceeded();
             }
-
-            this->g_targetMTU += this->g_intervalMTU;
-            this->g_intervalMTU = std::max<uint16_t>(FGE_NET_MTU_MIN_INTERVAL, this->g_intervalMTU / 2);
-            if (this->g_targetMTU > this->g_maximumMTU)
-            {
-                this->g_targetMTU = this->g_maximumMTU;
-                this->g_tryCount = 0;
-            }
-
-            this->resetTimeout();
-            this->g_state = States::DISCOVER;
         }
         break;
     default:
@@ -259,26 +221,38 @@ NetCommandResults NetMTUCommand::timeout([[maybe_unused]] Client& client)
 {
     if (this->g_state == States::WAITING)
     {
-        if (this->g_tryCount == 0)
-        {
-            FGE_DEBUG_PRINT(this->g_currentMTU == 0 ? "MTU: discovery failed" : "MTU: discovery ok");
-            this->g_promise.set_value(this->g_currentMTU);
-            return this->g_currentMTU == 0 ? NetCommandResults::FAILURE : NetCommandResults::SUCCESS;
-        }
-
         FGE_DEBUG_PRINT("MTU: packet timeout");
 
-        this->g_targetMTU -= this->g_intervalMTU;
-        this->g_intervalMTU = std::max<uint16_t>(FGE_NET_MTU_MIN_INTERVAL, this->g_intervalMTU / 2);
+        this->g_tooBigMTU = this->g_targetMTU;
 
-        this->resetTimeout();
-        this->g_state = States::DISCOVER;
+        if (!this->prepareNextTest())
+        {
+            FGE_DEBUG_PRINT("MTU: discovery ok");
+            this->g_promise.set_value(PathMTU{this->g_currentMTU});
+            return NetCommandResults::SUCCESS;
+        }
         return NetCommandResults::WORKING;
     }
 
     FGE_DEBUG_PRINT("MTU: timeout");
-    this->g_promise.set_value(0);
+    this->g_promise.set_value(PathMTU{});
     return NetCommandResults::FAILURE;
+}
+
+bool NetMTUCommand::prepareNextTest()
+{
+    //The maximum is the first value tested, so without a value that is too big the discovery is done
+    if (this->g_tryCount == 0 || this->g_currentMTU >= this->g_maximumMTU || this->g_tooBigMTU <= this->g_currentMTU ||
+        this->g_tooBigMTU - this->g_currentMTU <= FGE_NET_MTU_MIN_INTERVAL)
+    {
+        return false;
+    }
+
+    //Binary search between the biggest valid MTU and the smallest MTU that is too big
+    this->g_targetMTU = this->g_currentMTU + (this->g_tooBigMTU - this->g_currentMTU) / 2;
+    this->resetTimeout();
+    this->g_state = States::DISCOVER;
+    return true;
 }
 
 //NetConnectCommand
@@ -319,9 +293,9 @@ void NetConnectCommand::internalUpdate(TransmitPacketPtr& buffPacket,
     case States::DEALING_WITH_MTU:
         if (this->g_mtuTested)
         {
-            auto const mtu = this->g_mtuFuture.valid() ? this->g_mtuFuture.get() : 0;
+            auto const mtu = this->g_mtuFuture.valid() ? this->g_mtuFuture.get() : PathMTU{};
 
-            if (mtu == 0)
+            if (!mtu.isKnown())
             {
                 FGE_DEBUG_PRINT("MTU discovery failed");
                 //MTU discovery failed
@@ -330,7 +304,7 @@ void NetConnectCommand::internalUpdate(TransmitPacketPtr& buffPacket,
                 this->markAsFailed();
                 return;
             }
-            client.setMTU(mtu);
+            client.setPathMTU(mtu);
             FGE_DEBUG_PRINT("MTU discovery ok, now waiting for server to finish");
 
             buffPacket = CreatePacket(NET_INTERNAL_ID_MTU_FINAL);
@@ -343,7 +317,7 @@ void NetConnectCommand::internalUpdate(TransmitPacketPtr& buffPacket,
         {
             FGE_DEBUG_PRINT("testing MTU");
             this->g_mtuTested = true;
-            client.setMTU(0);
+            client.setPathMTU(PathMTU{});
             auto command = std::make_unique<NetMTUCommand>(this->_g_commandQueue);
             this->g_mtuFuture = command->get_future();
             this->_g_commandQueue->push_front(std::move(command));
@@ -483,7 +457,7 @@ void NetConnectCommand::onReceive(std::unique_ptr<ProtocolPacket>& packet,
 
         FGE_DEBUG_PRINT("RX ACKNOWLEDGED");
         client.getStatus().setNetworkStatus(ClientStatus::NetworkStatus::ACKNOWLEDGED);
-        client.getStatus().setTimeout(FGE_NET_STATUS_DEFAULT_TIMEOUT);
+        client.getStatus().setTimeout(FGE_NET_MTU_DISCOVERY_TIMEOUT_MS);
         this->resetTimeout();
 
         this->g_state = States::DEALING_WITH_MTU;
@@ -539,7 +513,7 @@ void NetConnectHandlerCommand::internalUpdate(TransmitPacketPtr& buffPacket,
         client._mtuFinalizedFlag = false;
 
         //Determine if we need to do MTU discovery (from our side)
-        if (client.getMTU() == 0)
+        if (!client.getPathMTU().isKnown())
         {
             this->g_mtuFuture = this->g_mtuCommand.get_future();
             this->g_state = States::DEALING_WITH_MTU;
@@ -551,6 +525,8 @@ void NetConnectHandlerCommand::internalUpdate(TransmitPacketPtr& buffPacket,
         break;
     case States::DEALING_WITH_MTU:
     {
+        //The MTU command have its own timeout and a limited number of tries
+        this->resetTimeout();
         auto result = this->g_mtuCommand.update(buffPacket, addressType, client, deltaTime);
 
         if (result == NetCommandResults::FAILURE)
@@ -563,7 +539,7 @@ void NetConnectHandlerCommand::internalUpdate(TransmitPacketPtr& buffPacket,
         {
             auto const mtu = this->g_mtuFuture.get();
 
-            client.setMTU(mtu);
+            client.setPathMTU(mtu);
             FGE_DEBUG_PRINT("MTU discovery ok, now waiting for client to finish");
 
             auto response = CreatePacket(NET_INTERNAL_ID_MTU_FINAL);
