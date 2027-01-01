@@ -299,7 +299,7 @@ struct InternalFragmentedPacketData
     uint8_t _fragmentTotal;
 };
 
-class PacketDefragmentation
+class FGE_API PacketDefragmentation
 {
 public:
     PacketDefragmentation() = default;
