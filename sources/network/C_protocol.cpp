@@ -130,9 +130,15 @@ void ProtocolPacket::applyOptions()
     }
 }
 
-std::vector<std::unique_ptr<ProtocolPacket>> ProtocolPacket::fragment(uint16_t mtu) const
+std::vector<std::unique_ptr<ProtocolPacket>> ProtocolPacket::fragment(UdpPayloadSize maxPayloadSize) const
 {
-    if (this->getDataSize() < mtu)
+    constexpr std::size_t FragmentHeaderSize = HeaderSize + sizeof(InternalFragmentedPacketData);
+
+    std::size_t const cryptOverhead = this->isMarkedForEncryption() ? FGE_NET_CRYPT_RECORD_OVERHEAD : 0;
+    std::size_t const maxPacketSize =
+            maxPayloadSize.bytes() > cryptOverhead ? maxPayloadSize.bytes() - cryptOverhead : 0;
+
+    if (this->getDataSize() <= maxPacketSize || maxPacketSize <= FragmentHeaderSize)
     {
         std::vector<std::unique_ptr<ProtocolPacket>> fragments(1);
         fragments.back() = std::make_unique<ProtocolPacket>(*this);
@@ -141,7 +147,7 @@ std::vector<std::unique_ptr<ProtocolPacket>> ProtocolPacket::fragment(uint16_t m
 
     //We have to fragment the packet
     auto const packetSize = this->getDataSize();
-    auto const maxFragmentSize = mtu - HeaderSize - sizeof(InternalFragmentedPacketData);
+    auto const maxFragmentSize = maxPacketSize - FragmentHeaderSize;
     auto const fragmentCount = packetSize / maxFragmentSize + (packetSize % maxFragmentSize > 0 ? 1 : 0);
 
     auto const fragmentRealm = this->retrieveCounter().value();
@@ -220,8 +226,19 @@ PacketDefragmentation::Result PacketDefragmentation::process(ReceivedPacketPtr&&
     }
 
     //New fragment
+    if (packet->getDataSize() < ProtocolPacket::HeaderSize + sizeof(InternalFragmentedPacketData))
+    {
+        return {Results::DISCARDED, id};
+    }
+
     InternalFragmentedPacketData fragmentedData{};
     packet->packet().unpack(ProtocolPacket::HeaderSize, &fragmentedData, sizeof(fragmentedData));
+
+    if (counter >= fragmentedData._fragmentTotal)
+    {
+        //Invalid fragment counter, overflows the total
+        return {Results::DISCARDED, id};
+    }
 
     this->g_data.emplace_back(id, fragmentedData._fragmentTotal)._fragments[counter] = std::move(packet);
     ///TODO: remove the oldest data if the cache is full
