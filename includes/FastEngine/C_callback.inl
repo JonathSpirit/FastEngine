@@ -75,8 +75,8 @@ CallbackLambda<TReturn, Types...>::CallbackLambda(TLambda const& lambda) :
     this->g_deleteLambda = [](void* lambdaPtr) { delete reinterpret_cast<TLambda*>(lambdaPtr); };
 }
 template<class TReturn, class... Types>
-template<class TObject, class TObjectReturn>
-CallbackLambda<TReturn, Types...>::CallbackLambda(TObjectReturn (TObject::*func)(), TObject* object) :
+template<class TMethodObject, class TObjectReturn, class TObject>
+CallbackLambda<TReturn, Types...>::CallbackLambda(TObjectReturn (TMethodObject::*func)(), TObject* object) :
         CallbackLambda([func, object]() -> TReturn {
             if constexpr (std::is_void_v<TReturn>)
             {
@@ -98,8 +98,8 @@ CallbackLambda<TReturn, Types...>::CallbackLambda(TObjectReturn (TObject::*func)
         })
 {}
 template<class TReturn, class... Types>
-template<class TObject, class TObjectReturn>
-CallbackLambda<TReturn, Types...>::CallbackLambda(TObjectReturn (TObject::*func)() const, TObject* object) :
+template<class TMethodObject, class TObjectReturn, class TObject>
+CallbackLambda<TReturn, Types...>::CallbackLambda(TObjectReturn (TMethodObject::*func)() const, TObject* object) :
         CallbackLambda([func, object]() -> TReturn {
             if constexpr (std::is_void_v<TReturn>)
             {
@@ -158,10 +158,9 @@ fge::CallbackBase<void, Types...>* CallbackHandler<Types...>::add(CalleePtr&& ca
     this->attach(subscriber);
 
     //Search for a "mark for deletion" callee and replace it with the new one
-    for (std::size_t i = 0; i < this->g_callees.size(); ++i)
+    for (auto& callee: this->g_callees)
     {
-        auto& callee = this->g_callees[i];
-        if (callee._markedForDeletion && this->g_currentCallIndex != i)
+        if (callee._markedForDeletion && callee._runningCount == 0)
         {
             //Callee can be added during a call. If it's added after the current call index,
             //the just added callee will be called. Is this a problem ?
@@ -257,7 +256,7 @@ void CallbackHandler<Types...>::del(fge::CallbackBase<void, Types...>* callback)
         if (callee._f.get() == callback)
         {
             this->detachOnce(callee._subscriber);
-            this->g_callees._markedForDeletion = true;
+            callee._markedForDeletion = true;
         }
     }
 }
@@ -266,6 +265,8 @@ template<class... Types>
 void CallbackHandler<Types...>::call(Types... args)
 {
     std::scoped_lock<std::recursive_mutex> const lck(this->g_mutex);
+
+    ScopedCounter const callDepth(this->g_callDepth);
 
     std::size_t eraseCount = 0;
     for (std::size_t i = 0; i < this->g_callees.size(); ++i)
@@ -276,21 +277,22 @@ void CallbackHandler<Types...>::call(Types... args)
             continue;
         }
 
-        if (eraseCount > 0)
-        { //We found a valid callee, we can erase the previous ones
+        //We found a valid callee, we can erase the previous ones.
+        //In a recursive call nothing is erased, as the previous calls are still using the list
+        if (eraseCount > 0 && this->g_callDepth == 1)
+        {
             this->g_callees.erase(this->g_callees.begin() + i - eraseCount, this->g_callees.begin() + i);
             i -= eraseCount;
-            eraseCount = 0;
         }
+        eraseCount = 0;
 
-        this->g_currentCallIndex = i;
-        this->g_callees[i]._f->call(std::forward<Types>(args)...);
+        ScopedRunningCallee const runningCallee(this->g_callees, i);
+        this->g_callees[i]._f->call(args...);
 
         //While calling, the callee can remove itself or others
         //Every erased callee is flagged (mark for deletion)
         //In order to avoid calling something that is not valid anymore
     }
-    this->g_currentCallIndex = std::numeric_limits<std::size_t>::max();
 }
 
 template<class... Types>
@@ -302,8 +304,8 @@ void CallbackHandler<Types...>::hook(fge::CallbackHandler<Types...>& handler, fg
     }
 
     std::scoped_lock<std::recursive_mutex> const lck(this->g_mutex);
-    this->add(new fge::CallbackLambda<Types...>(
-                      [&handler](Types... args) { handler.call(std::forward<Types>(args)...); }),
+    this->add(CalleePtr{new fge::CallbackLambda<void, Types...>(
+                      [&handler](Types... args) { handler.call(std::forward<Types>(args)...); })},
               subscriber);
 }
 
@@ -331,9 +333,10 @@ template<class... Types>
 void UniqueCallbackHandler<Types...>::clear()
 {
     std::scoped_lock<std::recursive_mutex> const lck(this->g_mutex);
+    this->detachAll();
     this->g_callee._f = nullptr;
     this->g_callee._subscriber = nullptr;
-    this->g_modified = true;
+    this->g_runningCallee = nullptr;
 }
 
 template<class... Types>
@@ -350,7 +353,7 @@ fge::CallbackBase<void, Types...>* UniqueCallbackHandler<Types...>::set(CalleePt
 
     this->g_callee._f = std::move(callback);
     this->g_callee._subscriber = subscriber;
-    this->g_modified = true;
+    this->g_runningCallee = nullptr;
     return this->g_callee._f.get();
 }
 template<class... Types>
@@ -385,12 +388,14 @@ void UniqueCallbackHandler<Types...>::delPtr(void* ptr)
 {
     std::scoped_lock<std::recursive_mutex> const lck(this->g_mutex);
 
-    if (this->g_callee._f->check(ptr))
+    //During a call, the callee is moved out of g_callee
+    auto* callee = this->g_runningCallee != nullptr ? this->g_runningCallee : this->g_callee._f.get();
+    if (callee != nullptr && callee->check(ptr))
     {
         this->detachOnce(this->g_callee._subscriber);
         this->g_callee._f = nullptr;
         this->g_callee._subscriber = nullptr;
-        this->g_modified = true;
+        this->g_runningCallee = nullptr;
     }
 }
 template<class... Types>
@@ -403,20 +408,22 @@ void UniqueCallbackHandler<Types...>::delSub(fge::Subscriber* subscriber)
         this->detachOnce(this->g_callee._subscriber);
         this->g_callee._f = nullptr;
         this->g_callee._subscriber = nullptr;
-        this->g_modified = true;
+        this->g_runningCallee = nullptr;
     }
 }
 template<class... Types>
-void UniqueCallbackHandler<Types...>::del(fge::CallbackBase<Types...>* callback)
+void UniqueCallbackHandler<Types...>::del(fge::CallbackBase<void, Types...>* callback)
 {
     std::scoped_lock<std::recursive_mutex> const lck(this->g_mutex);
 
-    if (this->g_callee._f.get() == callback)
+    //During a call, the callee is moved out of g_callee
+    auto* callee = this->g_runningCallee != nullptr ? this->g_runningCallee : this->g_callee._f.get();
+    if (callee != nullptr && callee == callback)
     {
         this->detachOnce(this->g_callee._subscriber);
         this->g_callee._f = nullptr;
         this->g_callee._subscriber = nullptr;
-        this->g_modified = true;
+        this->g_runningCallee = nullptr;
     }
 }
 
@@ -430,13 +437,10 @@ void UniqueCallbackHandler<Types...>::call(Types... args)
         return;
     }
 
-    this->g_modified = false;
-    auto unique{std::move(this->g_callee._f)};
-    unique->call(std::forward<Types>(args)...);
-    if (!this->g_modified)
-    {
-        this->g_callee._f = std::move(unique);
-    }
+    //The callee is moved out of g_callee during the call, so it can't be destroyed while it is running.
+    //It is put back after the call (even if it throws), except if it was removed or replaced
+    ScopedCallee const scoped(*this);
+    scoped._callee->call(std::forward<Types>(args)...);
 }
 
 template<class... Types>
@@ -447,7 +451,7 @@ void UniqueCallbackHandler<Types...>::onDetach(fge::Subscriber* subscriber)
     {
         this->g_callee._f = nullptr;
         this->g_callee._subscriber = nullptr;
-        this->g_modified = true;
+        this->g_runningCallee = nullptr;
     }
 }
 

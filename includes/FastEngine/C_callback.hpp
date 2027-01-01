@@ -110,15 +110,16 @@ public:
      * - if the method returns void, a default constructed TReturn is returned.
      * - otherwise, the returned value is used to construct a TReturn.
      *
-     * \tparam TObject The object type
+     * \tparam TMethodObject The class that declares the method (TObject or one of its base classes)
      * \tparam TObjectReturn The return type of the method
+     * \tparam TObject The object type
      * \param func The method of the object
      * \param object The object pointer
      */
-    template<class TObject, class TObjectReturn>
-    CallbackLambda(TObjectReturn (TObject::*func)(), TObject* object);
-    template<class TObject, class TObjectReturn>
-    CallbackLambda(TObjectReturn (TObject::*func)() const, TObject* object);
+    template<class TMethodObject, class TObjectReturn, class TObject>
+    CallbackLambda(TObjectReturn (TMethodObject::*func)(), TObject* object);
+    template<class TMethodObject, class TObjectReturn, class TObject>
+    CallbackLambda(TObjectReturn (TMethodObject::*func)() const, TObject* object);
 
     ~CallbackLambda() override;
 
@@ -226,13 +227,25 @@ struct CallbackStaticHelpers
     {
         return CalleePtr{new fge::CallbackLambda<TReturn, Types...>(lambda)};
     }
-    template<class TObject, class TObjectReturn>
-    [[nodiscard]] inline static CalleePtr newLambda(TObjectReturn (TObject::*func)(), TObject* object)
+    /**
+     * \brief Helper function to create a new callback lambda from an object functor without arguments
+     *
+     * \see CallbackLambda
+     *
+     * \tparam TMethodObject The class that declares the method (TObject or one of its base classes)
+     * \tparam TObjectReturn The return type of the method
+     * \tparam TObject The object type
+     * \param func The method of the object
+     * \param object The object pointer
+     * \return The callback pointer
+     */
+    template<class TMethodObject, class TObjectReturn, class TObject>
+    [[nodiscard]] inline static CalleePtr newLambda(TObjectReturn (TMethodObject::*func)(), TObject* object)
     {
         return CalleePtr{new fge::CallbackLambda<TReturn, Types...>(func, object)};
     }
-    template<class TObject, class TObjectReturn>
-    [[nodiscard]] inline static CalleePtr newLambda(TObjectReturn (TObject::*func)() const, TObject* object)
+    template<class TMethodObject, class TObjectReturn, class TObject>
+    [[nodiscard]] inline static CalleePtr newLambda(TObjectReturn (TMethodObject::*func)() const, TObject* object)
     {
         return CalleePtr{new fge::CallbackLambda<TReturn, Types...>(func, object)};
     }
@@ -430,11 +443,38 @@ private:
         CalleePtr _f;
         fge::Subscriber* _subscriber = nullptr;
         bool _markedForDeletion = false;
+        unsigned int _runningCount = 0; ///< Number of calls currently running this callee (can be recursive)
     };
     using CalleeList = std::vector<CalleeData>;
 
+    struct ScopedCounter
+    {
+        explicit ScopedCounter(unsigned int& counter) :
+                _counter(counter)
+        {
+            ++this->_counter;
+        }
+        ~ScopedCounter() { --this->_counter; }
+
+        unsigned int& _counter;
+    };
+    struct ScopedRunningCallee
+    {
+        ScopedRunningCallee(CalleeList& callees, std::size_t index) :
+                _callees(callees),
+                _index(index)
+        {
+            ++this->_callees[this->_index]._runningCount;
+        }
+        ~ScopedRunningCallee() { --this->_callees[this->_index]._runningCount; }
+
+        //Keep the index and not a reference, as the list can be reallocated during the call
+        CalleeList& _callees;
+        std::size_t _index;
+    };
+
     CalleeList g_callees;
-    std::size_t g_currentCallIndex{std::numeric_limits<std::size_t>::max()};
+    unsigned int g_callDepth{0}; ///< Number of call() currently running (can be recursive)
 
     mutable std::recursive_mutex g_mutex;
 };
@@ -552,7 +592,7 @@ public:
      *
      * \param callback The callback to remove
      */
-    void del(fge::CallbackBase<Types...>* callback);
+    void del(fge::CallbackBase<void, Types...>* callback);
 
     /**
      * \brief Call the callback with the given arguments
@@ -583,8 +623,30 @@ private:
         fge::Subscriber* _subscriber = nullptr;
     };
 
+    struct ScopedCallee
+    {
+        explicit ScopedCallee(UniqueCallbackHandler& handler) :
+                _handler(handler),
+                _callee(std::move(handler.g_callee._f))
+        {
+            this->_handler.g_runningCallee = this->_callee.get();
+        }
+        ~ScopedCallee()
+        {
+            if (this->_handler.g_runningCallee == this->_callee.get())
+            {
+                this->_handler.g_callee._f = std::move(this->_callee);
+                this->_handler.g_runningCallee = nullptr;
+            }
+        }
+
+        UniqueCallbackHandler& _handler;
+        CalleePtr _callee;
+    };
+
     CalleeData g_callee{nullptr, nullptr};
-    bool g_modified{false};
+    ///The callee that is currently running, or nullptr if there is none or if it was removed/replaced during the call
+    fge::CallbackBase<void, Types...>* g_runningCallee{nullptr};
 
     mutable std::recursive_mutex g_mutex;
 };
