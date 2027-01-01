@@ -311,7 +311,7 @@ public:
     void notifyTransmission();
     [[nodiscard]] bool isRunning() const;
 
-    [[nodiscard]] std::future<uint16_t> retrieveMTU();
+    [[nodiscard]] std::future<PathMTU> retrieveMTU();
     [[nodiscard]] std::future<bool> connect(std::string_view versioningString = std::string_view{});
     [[nodiscard]] std::future<void> disconnect();
 

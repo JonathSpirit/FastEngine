@@ -59,15 +59,19 @@ bool ClientSideNetUdp::start(Port bindPort,
     {
         this->g_socket.setIpv6Only(false);
     }
-    else
-    {
-        this->g_socket.setDontFragment(true);
-    }
 
     this->_client.getStatus().setNetworkStatus(ClientStatus::NetworkStatus::DISCONNECTED);
 
     if (this->g_socket.bind(bindPort, bindIp) == Socket::Errors::ERR_NOERROR)
     {
+        //bind() recreate the socket, so this option must be set after it.
+        //IP fragmentation must stay forbidden, otherwise the MTU discovery can't detect a packet that is too big.
+        if (addressType != IpAddress::Types::Ipv6 &&
+            this->g_socket.setDontFragment(true) != Socket::Errors::ERR_NOERROR)
+        {
+            FGE_DEBUG_PRINT("Can't forbid the IP fragmentation, MTU discovery may be wrong");
+        }
+
         if (this->g_socket.connect(connectRemoteAddress, connectRemotePort) != Socket::Errors::ERR_NOERROR)
         {
             this->g_socket.close();
@@ -142,7 +146,7 @@ bool ClientSideNetUdp::isRunning() const
     return this->g_running;
 }
 
-std::future<uint16_t> ClientSideNetUdp::retrieveMTU()
+std::future<PathMTU> ClientSideNetUdp::retrieveMTU()
 {
     if (!this->g_running)
     {
@@ -554,6 +558,13 @@ void ClientSideNetUdp::threadReception()
             //Check if the packet is a fragment
             if (packet->isFragmented())
             {
+                //Fragments are forbidden until allowed
+                if (!this->_client.getStatus().isFragmentationAllowed())
+                {
+                    FGE_DEBUG_PRINT("Fragment received before it is allowed, discarding it");
+                    continue;
+                }
+
                 auto const result = this->_client._context._defragmentation.process(std::move(packet));
                 if (result._result == PacketDefragmentation::Results::RETRIEVABLE)
                 {
@@ -704,12 +715,13 @@ void ClientSideNetUdp::threadTransmission()
                 !transmissionPacket->checkFlags(FGE_NET_HEADER_DO_NOT_FRAGMENT_FLAG))
             {
                 //Packet is not fragmented, we have to check is size
-                if (this->_client.getMTU() == 0)
+                if (!this->_client.getPathMTU().isKnown())
                 { //We don't know the MTU yet
                     goto mtu_check_skip;
                 }
 
-                auto fragments = transmissionPacket->fragment(this->_client.getMTU());
+                auto fragments = transmissionPacket->fragment(
+                        this->_client.getPathMTU().toUdpPayloadSize(this->g_socket.getAddressType()));
                 for (std::size_t i = 0; i < fragments.size(); ++i)
                 {
                     if (i == 0)
