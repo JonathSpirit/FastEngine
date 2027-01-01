@@ -128,14 +128,15 @@ public:
                         std::chrono::milliseconds deltaTime) override;
     void onReceive(std::unique_ptr<ProtocolPacket>& packet, IpAddress::Types addressType, Client& client) override;
 
-    [[nodiscard]] inline std::future<uint16_t> get_future() { return this->g_promise.get_future(); }
+    [[nodiscard]] inline std::future<PathMTU> get_future() { return this->g_promise.get_future(); }
 
     [[nodiscard]] inline std::chrono::milliseconds getTimeoutTarget() const override { return FGE_NET_MTU_TIMEOUT_MS; }
 
 private:
     [[nodiscard]] NetCommandResults timeout(Client& client) override;
 
-    std::promise<uint16_t> g_promise;
+    std::promise<PathMTU> g_promise;
+    //All of these are path MTU (IP packet sizes, headers included)
     uint16_t g_currentMTU{0};
     uint16_t g_targetMTU{0};
     uint16_t g_maximumMTU{0};
@@ -193,7 +194,7 @@ private:
         CONNECTED
     } g_state{States::TRANSMIT_FGE_HANDSHAKE};
     bool g_mtuTested{false};
-    std::future<uint16_t> g_mtuFuture;
+    std::future<PathMTU> g_mtuFuture;
     std::string g_versioningString;
 };
 
@@ -235,7 +236,7 @@ private:
         CONNECTED
     } g_state{States::LOOKUP_MTU};
 
-    std::future<uint16_t> g_mtuFuture;
+    std::future<PathMTU> g_mtuFuture;
     NetMTUCommand g_mtuCommand{this->_g_commandQueue};
 };
 
