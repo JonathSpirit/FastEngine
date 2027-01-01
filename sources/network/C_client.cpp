@@ -35,6 +35,10 @@ bool ClientStatus::isInEncryptedState() const
 {
     return this->g_networkStatus == NetworkStatus::AUTHENTICATED || this->g_networkStatus == NetworkStatus::CONNECTED;
 }
+bool ClientStatus::isFragmentationAllowed() const
+{
+    return this->g_networkStatus == NetworkStatus::MTU_DISCOVERED || this->isInEncryptedState();
+}
 bool ClientStatus::isDisconnected() const
 {
     return this->g_networkStatus == NetworkStatus::DISCONNECTED || this->g_networkStatus == NetworkStatus::TIMEOUT;
@@ -470,13 +474,13 @@ CryptInfo& Client::getCryptInfo()
     return this->g_cryptInfo;
 }
 
-uint16_t Client::getMTU() const
+PathMTU Client::getPathMTU() const
 {
-    return this->g_mtu;
+    return this->g_pathMTU;
 }
-void Client::setMTU(uint16_t mtu)
+void Client::setPathMTU(PathMTU mtu)
 {
-    this->g_mtu = mtu;
+    this->g_pathMTU = mtu;
 }
 
 void Client::setPacketReturnRate(std::chrono::milliseconds rate)

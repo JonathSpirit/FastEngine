@@ -21,6 +21,7 @@
 #include "C_identity.hpp"
 #include "FastEngine/C_event.hpp"
 #include "FastEngine/C_propertyList.hpp"
+#include "FastEngine/network/C_mtu.hpp"
 #include "FastEngine/network/C_netCommand.hpp"
 #include "FastEngine/network/C_protocol.hpp"
 #include <array>
@@ -197,6 +198,14 @@ public:
     explicit ClientStatus(std::string_view status, NetworkStatus networkStatus = NetworkStatus::UNKNOWN);
 
     [[nodiscard]] bool isInEncryptedState() const;
+    /**
+     * \brief Check if fragmented packets are allowed
+     *
+     * Fragments are only allowed once the MTU discovery is done on both sides.
+     *
+     * \return \b true if the status is MTU_DISCOVERED, CONNECTED or AUTHENTICATED
+     */
+    [[nodiscard]] bool isFragmentationAllowed() const;
     [[nodiscard]] bool isDisconnected() const;
     [[nodiscard]] bool isConnected() const;
     [[nodiscard]] bool isConnecting() const;
@@ -427,8 +436,13 @@ public:
     [[nodiscard]] CryptInfo const& getCryptInfo() const;
     [[nodiscard]] CryptInfo& getCryptInfo();
 
-    [[nodiscard]] uint16_t getMTU() const;
-    void setMTU(uint16_t mtu);
+    /**
+     * \brief Get the discovered path MTU (IP and UDP headers included)
+     *
+     * \return The path MTU, PathMTU::isKnown() is \b false until the MTU discovery is done
+     */
+    [[nodiscard]] PathMTU getPathMTU() const;
+    void setPathMTU(PathMTU mtu);
 
     void setPacketReturnRate(std::chrono::milliseconds rate);
     [[nodiscard]] std::chrono::milliseconds getPacketReturnRate() const;
@@ -464,7 +478,7 @@ private:
 
     std::chrono::milliseconds g_returnPacketRate{FGE_NET_DEFAULT_RETURN_PACKET_RATE};
 
-    uint16_t g_mtu{0};
+    PathMTU g_pathMTU;
 
     ClientStatus g_status;
     CryptInfo g_cryptInfo;
