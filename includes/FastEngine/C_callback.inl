@@ -75,6 +75,52 @@ CallbackLambda<TReturn, Types...>::CallbackLambda(TLambda const& lambda) :
     this->g_deleteLambda = [](void* lambdaPtr) { delete reinterpret_cast<TLambda*>(lambdaPtr); };
 }
 template<class TReturn, class... Types>
+template<class TObject, class TObjectReturn>
+CallbackLambda<TReturn, Types...>::CallbackLambda(TObjectReturn (TObject::*func)(), TObject* object) :
+        CallbackLambda([func, object]() -> TReturn {
+            if constexpr (std::is_void_v<TReturn>)
+            {
+                static_cast<void>((object->*func)());
+            }
+            else if constexpr (std::is_void_v<TObjectReturn>)
+            {
+                (object->*func)();
+                return TReturn{};
+            }
+            else if constexpr (std::is_same_v<TObjectReturn, TReturn>)
+            {
+                return (object->*func)();
+            }
+            else
+            {
+                return TReturn{(object->*func)()};
+            }
+        })
+{}
+template<class TReturn, class... Types>
+template<class TObject, class TObjectReturn>
+CallbackLambda<TReturn, Types...>::CallbackLambda(TObjectReturn (TObject::*func)() const, TObject* object) :
+        CallbackLambda([func, object]() -> TReturn {
+            if constexpr (std::is_void_v<TReturn>)
+            {
+                static_cast<void>((object->*func)());
+            }
+            else if constexpr (std::is_void_v<TObjectReturn>)
+            {
+                (object->*func)();
+                return TReturn{};
+            }
+            else if constexpr (std::is_same_v<TObjectReturn, TReturn>)
+            {
+                return (object->*func)();
+            }
+            else
+            {
+                return TReturn{(object->*func)()};
+            }
+        })
+{}
+template<class TReturn, class... Types>
 CallbackLambda<TReturn, Types...>::~CallbackLambda()
 {
     (*this->g_deleteLambda)(this->g_lambda);

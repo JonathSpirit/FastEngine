@@ -100,6 +100,26 @@ public:
      */
     template<typename TLambda>
     explicit CallbackLambda(TLambda const& lambda);
+
+    /**
+     * \brief Constructor from an object functor without arguments
+     *
+     * The functor is wrapped in a lambda, the arguments passed to the callback are ignored.
+     * The return type of the method can be different from TReturn :
+     * - if TReturn is void, the returned value is discarded.
+     * - if the method returns void, a default constructed TReturn is returned.
+     * - otherwise, the returned value is used to construct a TReturn.
+     *
+     * \tparam TObject The object type
+     * \tparam TObjectReturn The return type of the method
+     * \param func The method of the object
+     * \param object The object pointer
+     */
+    template<class TObject, class TObjectReturn>
+    CallbackLambda(TObjectReturn (TObject::*func)(), TObject* object);
+    template<class TObject, class TObjectReturn>
+    CallbackLambda(TObjectReturn (TObject::*func)() const, TObject* object);
+
     ~CallbackLambda() override;
 
     /**
@@ -205,6 +225,16 @@ struct CallbackStaticHelpers
     [[nodiscard]] inline static CalleePtr newLambda(TLambda const& lambda)
     {
         return CalleePtr{new fge::CallbackLambda<TReturn, Types...>(lambda)};
+    }
+    template<class TObject, class TObjectReturn>
+    [[nodiscard]] inline static CalleePtr newLambda(TObjectReturn (TObject::*func)(), TObject* object)
+    {
+        return CalleePtr{new fge::CallbackLambda<TReturn, Types...>(func, object)};
+    }
+    template<class TObject, class TObjectReturn>
+    [[nodiscard]] inline static CalleePtr newLambda(TObjectReturn (TObject::*func)() const, TObject* object)
+    {
+        return CalleePtr{new fge::CallbackLambda<TReturn, Types...>(func, object)};
     }
 
     /**
