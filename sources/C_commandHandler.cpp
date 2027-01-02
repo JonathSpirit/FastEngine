@@ -93,6 +93,15 @@ CommandHandler::callCmd(std::size_t index, fge::Object* caller, fge::Property co
     return {};
 }
 
+fge::Property CommandHandler::callCmd(std::string_view name)
+{
+    return this->callCmd(name, nullptr, {}, nullptr);
+}
+fge::Property CommandHandler::callCmd(std::size_t index)
+{
+    return this->callCmd(index, nullptr, {}, nullptr);
+}
+
 std::size_t CommandHandler::getCmdIndex(std::string_view name) const
 {
     auto it = this->g_cmdDataMap.find(name);

@@ -126,6 +126,9 @@ public:
      */
     fge::Property callCmd(std::size_t index, fge::Object* caller, fge::Property const& arg, fge::Scene* callerScene);
 
+    fge::Property callCmd(std::string_view name);
+    fge::Property callCmd(std::size_t index);
+
     /**
      * \brief Get the index of a command by its name
      *
